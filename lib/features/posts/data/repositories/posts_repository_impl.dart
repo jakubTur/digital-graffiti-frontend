@@ -69,11 +69,25 @@ class PostsRepositoryImpl implements PostsRepository {
     return response.map(toDrawing).toList();
   }
 
-  @override
-  Future<void> deletePost(int id) => remoteDataSource.deletePost(id);
 
   @override
-  Future<void> deleteDrawing(int id) => remoteDataSource.deleteDrawing(id);
+  Future<void> deletePost(int id) =>
+      remoteDataSource.deletePost(id);
+
+  @override
+  Future<void> deleteDrawing(int id) =>
+      remoteDataSource.deleteDrawing(id);
+
+  @override
+  Future<Set<int>> getReadPostIds() async {
+    return await remoteDataSource.getReadPostIds();
+  }
+
+  @override
+  Future<void> markPostAsRead(int postId) async {
+    await remoteDataSource.markPostAsRead(postId);
+  }
+
 
   Post toPost(PostResponse response) {
     return Post(

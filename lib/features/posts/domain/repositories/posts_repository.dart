@@ -2,6 +2,9 @@ import '../entities/drawing.dart';
 import '../entities/post.dart';
 
 abstract class PostsRepository {
+
+  Future<Set<int>> getReadPostIds();
+  Future<void> markPostAsRead(int postId);
   Future<int> postPost(Post post, int userId);
   Future<List<Post>> getPosts();
   Future<List<Post>> getPostsByRadius(
