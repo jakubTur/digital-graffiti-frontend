@@ -30,6 +30,7 @@ class ProfileUi extends StatefulWidget {
   final RelationRepository _relationRepository;
 
   final PostsRepository _postsRepository;
+  final VoidCallback _onReportPressed;
 
   final String _nickname;
   final String _bio;
@@ -46,6 +47,7 @@ class ProfileUi extends StatefulWidget {
     super.key,
     required this._relationRepository,
     required this._postsRepository,
+    required this._onReportPressed,
   });
 
   @override
@@ -194,7 +196,9 @@ class _ProfileUiState extends State<ProfileUi> {
 
   void _blockUser() {}
 
-  void _reportUser() {}
+  void _reportUser() {
+    widget._onReportPressed();
+  }
 
   void _unblockUser() {}
 
@@ -211,12 +215,11 @@ class _ProfileUiState extends State<ProfileUi> {
           Row(
             children: [
               if (status != RelationStatus.self) ...[
-                // TODO: uncomment when reporting implemented
-                // IconButton(
-                //   onPressed: _reportUser,
-                //   iconSize: 40,
-                //   icon: const Icon(Icons.report, color: Colors.black),
-                // ),
+                IconButton(
+                  onPressed: _reportUser,
+                  iconSize: 40,
+                  icon: const Icon(Icons.report, color: Colors.black),
+                ),
                 // TODO: uncomment when blocking implemented
                 // IconButton(
                 //   onPressed: _blockUser,
