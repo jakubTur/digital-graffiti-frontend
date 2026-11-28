@@ -15,4 +15,5 @@ abstract class RelationRepository {
   Future<void> updateRelation(RelationNicknameRequest request);
   Future<void> createRelationByNicknames(RelationNicknameRequest request);
   Future<RelationResponse> getRelation(int id);
+  Future<void> unblockUser(String nickname);
 }

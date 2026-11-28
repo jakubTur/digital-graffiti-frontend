@@ -64,4 +64,8 @@ class RelationRepositoryImpl extends RelationRepository {
   Future<RelationResponse> getRelation(int id) async {
     return await remoteDataSource.getRelationByRelationId(id);
   }
+  @override
+  Future<void> unblockUser(String nickname) async {
+    return await remoteDataSource.unblockUser(nickname);
+  }
 }

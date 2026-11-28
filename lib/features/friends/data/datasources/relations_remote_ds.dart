@@ -77,4 +77,7 @@ class RelationsRemoteDataSource {
   Future<void> updateRelation(RelationNicknameRequest request) async {
     await api.put('/api/relations', body: request.toJson());
   }
+  Future<void> unblockUser(String nickname) async {
+    await api.post('/api/relations/unblock/$nickname', body: {});
+  }
 }
