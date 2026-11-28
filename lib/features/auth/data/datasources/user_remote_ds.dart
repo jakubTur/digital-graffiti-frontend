@@ -72,8 +72,11 @@ class UserRemoteDataSource {
   }
 
   Future<void> report(String reason, String nickname) async {
-    await api.post('/api/users/report/$nickname', queryParameters: {'reason': reason}, body: {}, expectedStatusCode: 200);
-
+    await api.post(
+        '/api/users/report/$nickname', queryParameters: {'reason': reason},
+        body: {},
+        expectedStatusCode: 200);
+  }
   Future<void> resetPassword(String email) async {
     await api.get('/auth/reset-password/$email');
   }

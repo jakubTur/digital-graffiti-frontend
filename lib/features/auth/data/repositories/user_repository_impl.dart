@@ -74,8 +74,9 @@ class UserRepositoryImpl implements UserRepository {
   @override
   Future<void> report(String reason, String nickname) async {
     return await remoteDataSource.report(reason, nickname);
-  
-  @Override
+  }
+
+  @override
   Future<void> resetPassword(String email) async {
     return await remoteDataSource.resetPassword(email);
   }
