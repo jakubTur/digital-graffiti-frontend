@@ -13,6 +13,7 @@ import 'package:frontend/features/profile/presentation/profile_ui.dart';
 
 import '../../auth/data/models/user_response.dart';
 import '../../friends/data/models/relation_response.dart';
+import 'report_form_ui.dart';
 
 class ProfilePopup extends StatefulWidget {
   const ProfilePopup({
@@ -40,6 +41,7 @@ class _ProfilePopupState extends State<ProfilePopup> {
   bool _showAccountSettings = false;
   bool _showEditProfile = false;
   bool _isLoading = true;
+  bool _showReportForm = false;
 
   String? _nickname;
   String? _bio;
@@ -108,6 +110,18 @@ class _ProfilePopupState extends State<ProfilePopup> {
     if (_isLoading) {
       return LoadingScreen();
     }
+    if (_showReportForm) {
+      return ReportFormUi(
+        reasons: const ['This guy is literally a Hitler', 'Harassment', 'Inappropriate Content'],
+        repo: widget.userRepository,
+        userNickname: _nickname ?? '',
+        onReturn: () {
+          setState(() {
+            _showReportForm = false;
+          });
+        },
+      );
+    }
 
     if (_showAccountSettings) {
       return AccountSettings(
@@ -143,6 +157,11 @@ class _ProfilePopupState extends State<ProfilePopup> {
         relationStatus: _relationStatus,
         postsRepository: widget.postsRepository,
         relationInitiator: _relationInitiator,
+        onReportPressed: () {
+          setState(() {
+            _showReportForm = true;
+          });
+        },
         onAccountSettingsPressed: () {
           setState(() {
             _showAccountSettings = true;

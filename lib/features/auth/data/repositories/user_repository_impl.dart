@@ -70,7 +70,12 @@ class UserRepositoryImpl implements UserRepository {
   Future<void> deleteNotification(String notificationId) async {
     return await remoteDataSource.deleteNotification(notificationId);
   }
+  
   @override
+  Future<void> report(String reason, String nickname) async {
+    return await remoteDataSource.report(reason, nickname);
+  
+  @Override
   Future<void> resetPassword(String email) async {
     return await remoteDataSource.resetPassword(email);
   }

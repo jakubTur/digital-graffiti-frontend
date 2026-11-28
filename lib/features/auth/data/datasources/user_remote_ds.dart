@@ -71,6 +71,9 @@ class UserRemoteDataSource {
     await api.delete('/api/users/$notificationId', expectedStatusCode: 204);
   }
 
+  Future<void> report(String reason, String nickname) async {
+    await api.post('/api/users/report/$nickname', queryParameters: {'reason': reason}, body: {}, expectedStatusCode: 200);
+
   Future<void> resetPassword(String email) async {
     await api.get('/auth/reset-password/$email');
   }
