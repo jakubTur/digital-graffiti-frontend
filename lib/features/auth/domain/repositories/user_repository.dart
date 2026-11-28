@@ -18,4 +18,5 @@ abstract class UserRepository {
   Future<UserResponse> getUserByNickname(String nickname);
   Future<void> deleteNotification(String notificationId);
   Future<void> report(String reason, String nickname);
+  Future<void> resetPassword(String email);
 }
