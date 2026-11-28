@@ -112,7 +112,7 @@ class _ProfilePopupState extends State<ProfilePopup> {
     }
     if (_showReportForm) {
       return ReportFormUi(
-        reasons: const ['Spam', 'Harassment', 'Inappropriate Content'],
+        reasons: const ['This guy is literally a Hitler', 'Harassment', 'Inappropriate Content'],
         repo: widget.userRepository,
         userNickname: _nickname ?? '',
         onReturn: () {
