@@ -47,43 +47,50 @@ class MapUi extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Consumer<MapModel>(
-                    builder: (context, map, child) {
-                      final nickname = map.lastViewedProfileNickname;
-                      if (nickname == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 12.0),
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.deepPurple,
-                            foregroundColor: Colors.white,
-                            elevation: 4,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
+                  Expanded(
+                    child: Consumer<MapModel>(
+                      builder: (context, map, child) {
+                        final nickname = map.lastViewedProfileNickname;
+                        if (nickname == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 12.0),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.deepPurple,
+                                foregroundColor: Colors.white,
+                                elevation: 4,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                              ),
+                              onPressed: () {
+                                map.clearProfileReturn();
+                                context.pushNamed(
+                                  '/profile',
+                                  pathParameters: {'nickname': nickname},
+                                );
+                              },
+                              icon: const Icon(Icons.arrow_back, size: 20),
+                              label: const Text(
+                                'Back to profile',
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.clip,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
                             ),
                           ),
-                          onPressed: () {
-                            map.clearProfileReturn();
-                            context.pushNamed(
-                              '/profile',
-                              pathParameters: {'nickname': nickname},
-                            );
-                          },
-                          icon: const Icon(Icons.arrow_back, size: 20),
-                          label: Text(
-                            'Profile: $nickname',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                   Row(
                     children: [
@@ -118,6 +125,7 @@ class MapUi extends StatelessWidget {
                   ),
                 ],
               ),
+
               const Spacer(),
               Consumer<MapModel>(
                 builder: (context, map, child) {
