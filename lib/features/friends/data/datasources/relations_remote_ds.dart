@@ -37,6 +37,7 @@ class RelationsRemoteDataSource {
         senderNickname: '',
         receiverNickname: '',
         status: RelationStatus.none,
+        blocked: false,
       );
     }
     return RelationResponse.fromJson(
@@ -56,6 +57,7 @@ class RelationsRemoteDataSource {
         senderNickname: firstNickname,
         receiverNickname: secondNickname,
         status: RelationStatus.none,
+        blocked: false,
       );
     }
     return RelationResponse.fromJson(

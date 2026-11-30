@@ -11,10 +11,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../auth/data/datasources/auth_storage.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/popup_text.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../auth/data/datasources/auth_storage.dart';
 import '../../friends/domain/entities/relation_initiator.dart';
 import '../../friends/domain/entities/relation_status.dart';
 
@@ -220,12 +220,11 @@ class _ProfileUiState extends State<ProfileUi> {
                   iconSize: 40,
                   icon: const Icon(Icons.report, color: Colors.black),
                 ),
-                // TODO: uncomment when blocking implemented
-                // IconButton(
-                //   onPressed: _blockUser,
-                //   iconSize: 40,
-                //   icon: const Icon(Icons.block, color: Colors.black),
-                // ),
+                IconButton(
+                  onPressed: _blockUser,
+                  iconSize: 40,
+                  icon: const Icon(Icons.block, color: Colors.black),
+                ),
               ],
               const Spacer(),
               IconButton(
