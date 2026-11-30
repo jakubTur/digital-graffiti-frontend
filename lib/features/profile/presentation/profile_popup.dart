@@ -60,7 +60,12 @@ class _ProfilePopupState extends State<ProfilePopup> {
   Future<void> _loadUserProfile() async {
     try {
       final userNickname = await widget.authStorage.readNickname();
-      if (_nickname == userNickname) {
+      final bool isSelf =
+          _relationStatus == RelationStatus.self ||
+          _nickname == null ||
+          _nickname == userNickname;
+
+      if (isSelf) {
         if (userNickname != null) {
           final UserResponse userResponse = await widget.userRepository
               .getUserByNickname(userNickname);
@@ -143,12 +148,18 @@ class _ProfilePopupState extends State<ProfilePopup> {
         initialBio: _bio ?? '',
         initialProfileImageUrl: _imageUrl,
         userRepository: widget.userRepository,
+        authStorage: widget.authStorage,
         onSave: (newNickname, newBio, newImage) async {
           if (mounted) {
-            await _loadUserProfile();
             setState(() {
-              _showEditProfile = false;
+              _nickname = newNickname;
             });
+            await _loadUserProfile();
+            if (mounted) {
+              setState(() {
+                _showEditProfile = false;
+              });
+            }
           }
         },
         onBackPressed: () => {

@@ -39,6 +39,11 @@ class AuthStorage {
     return prefs.getString('nickname');
   }
 
+  Future<void> saveNickname(String nickname) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('nickname', nickname);
+  }
+
   Future<String?> readEmail() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('email');

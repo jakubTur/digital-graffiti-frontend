@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:frontend/core/camera/camera.dart';
 import 'package:frontend/features/auth/data/models/user_update_request.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
@@ -10,18 +9,19 @@ import 'package:frontend/features/drawing/presentation/paint_screen.dart';
 import 'package:frontend/features/profile/presentation/square_crop_screen.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../auth/data/datasources/auth_storage.dart';
 import '../../../core/widgets/confirmation_dialog.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/screen_header.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../auth/data/datasources/auth_storage.dart';
 
 class EditProfileUi extends StatefulWidget {
   final String initialNickname;
   final String initialBio;
   final String? initialProfileImageUrl;
   final UserRepository userRepository;
+  final AuthStorage authStorage;
 
   final void Function(
     String newNickname,
@@ -36,6 +36,7 @@ class EditProfileUi extends StatefulWidget {
     required this.userRepository,
     required this.initialNickname,
     required this.initialBio,
+    required this.authStorage,
     this.initialProfileImageUrl,
     this.onSave,
     this.onBackPressed,
@@ -130,7 +131,7 @@ class _EditProfileUiState extends State<EditProfileUi> {
     });
 
     try {
-      final userId = await const AuthStorage(FlutterSecureStorage()).readId();
+      final userId = await widget.authStorage.readId();
       if (userId != null) {
         if (nicknameOrBioChanged) {
           final currentUser = await widget.userRepository.getUser(userId);
@@ -142,6 +143,10 @@ class _EditProfileUiState extends State<EditProfileUi> {
             bio: newBio,
           );
           await widget.userRepository.updateUser(userId, req);
+
+          if (newNickname != widget.initialNickname) {
+            await widget.authStorage.saveNickname(newNickname);
+          }
         }
 
         if (imageChanged) {
@@ -310,7 +315,6 @@ class _EditProfileUiState extends State<EditProfileUi> {
               minLines: 3,
               maxLines: 5,
             ),
-            // TODO: remove parameters
             CustomButton(
               text: _isSaving ? 'Saving...' : 'Save changes',
               backgroundColor: Colors.green,
