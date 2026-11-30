@@ -116,7 +116,6 @@ class MyApp extends StatelessWidget {
         ),
       ),
 
-  
       ShellRoute(
         builder: (context, state, child) {
           return ChangeNotifierProvider(
@@ -144,8 +143,7 @@ class MyApp extends StatelessWidget {
             name: '/profile',
             path: '/profile/:nickname',
             pageBuilder: (context, state) {
-              final String? nickname =
-                  state.pathParameters['nickname'];
+              final String? nickname = state.pathParameters['nickname'];
 
               final bool fromPostView =
                   state.uri.queryParameters['fromPostView'] == 'true';
@@ -153,17 +151,10 @@ class MyApp extends StatelessWidget {
               return CustomTransitionPage(
                 key: state.pageKey,
                 opaque: false,
-                transitionsBuilder: (
-                  context,
-                  animation,
-                  secondaryAnimation,
-                  child,
-                ) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                      return FadeTransition(opacity: animation, child: child);
+                    },
                 child: ProfilePopup(
                   relationRepository: relationRepository,
                   userRepository: userRepository,
@@ -182,17 +173,10 @@ class MyApp extends StatelessWidget {
               return CustomTransitionPage(
                 key: state.pageKey,
                 opaque: false,
-                transitionsBuilder: (
-                  context,
-                  animation,
-                  secondaryAnimation,
-                  child,
-                ) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                      return FadeTransition(opacity: animation, child: child);
+                    },
                 child: FriendsPopup(
                   relationRepository: relationRepository,
                   userRepository: userRepository,
@@ -208,21 +192,13 @@ class MyApp extends StatelessWidget {
               return CustomTransitionPage(
                 key: state.pageKey,
                 opaque: false,
-                transitionsBuilder: (
-                  context,
-                  animation,
-                  secondaryAnimation,
-                  child,
-                ) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                      return FadeTransition(opacity: animation, child: child);
+                    },
                 child: NotificationPopup(
                   authStorage: authStorage,
-                  notificationsDataSource:
-                      notificationsRemoteDataSource,
+                  notificationsDataSource: notificationsRemoteDataSource,
                   relationRepository: relationRepository,
                   userRepository: userRepository,
                 ),
@@ -284,8 +260,7 @@ class MyApp extends StatelessWidget {
       ),
       GoRoute(
         path: '/forgot-password',
-        builder: ((context, state) =>
-            ForgotPasswordForm(repo: userRepository)),
+        builder: ((context, state) => ForgotPasswordForm(repo: userRepository)),
       ),
       GoRoute(
         path: '/forgot-password-success',
@@ -293,6 +268,13 @@ class MyApp extends StatelessWidget {
           "Password recovery e-mail has been sent",
           "Follow the instructions in the email to reset your password",
         )),
+      ),
+      GoRoute(
+        path: '/account-deleted',
+        builder: (context, state) => SuccessScreen(
+          'Your account was deleted',
+          'Your account and all related data have been removed',
+        ),
       ),
       // TODO: put other routes here!!!
     ],

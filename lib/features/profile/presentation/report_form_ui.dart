@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/widgets/success_screen.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
 
 import '../../../core/widgets/custom_button.dart';
@@ -33,7 +34,7 @@ class _ReportFormUiState extends State<ReportFormUi> {
 
   List<String> get _options => [
     ...widget.reasons.where(
-          (reason) => reason.trim().toLowerCase() != _otherOption.toLowerCase(),
+      (reason) => reason.trim().toLowerCase() != _otherOption.toLowerCase(),
     ),
     _otherOption,
   ];
@@ -83,6 +84,14 @@ class _ReportFormUiState extends State<ReportFormUi> {
 
   @override
   Widget build(BuildContext context) {
+    if (_hasReported) {
+      return SuccessScreen(
+        'User reported',
+        'Thank you for keeping our community safe',
+        onClose: widget.onReturn,
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -108,38 +117,25 @@ class _ReportFormUiState extends State<ReportFormUi> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: 20,
                           children: [
-                            DropdownButtonFormField<String>(
-                              value: _selectedReason,
-                              decoration: InputDecoration(
-                                labelText: 'Report reason',
-                                labelStyle: const TextStyle(color: Colors.black),
-                                filled: true,
-                                fillColor: const Color(0xFFE6E0E9),
-                                enabledBorder: const UnderlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.black),
-                                ),
-                                focusedBorder: const UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: Colors.deepPurple,
-                                  ),
-                                ),
-                              ),
-                              items: _options
-                                  .map(
-                                    (reason) => DropdownMenuItem(
-                                  value: reason,
-                                  child: Text(reason),
-                                ),
-                              )
-                                  .toList(),
-                              onChanged: _hasReported
-                                  ? null
-                                  : (reason) {
+                            DropdownMenu<String>(
+                              initialSelection: _selectedReason,
+                              label: const Text('Report reason'),
+                              width: double.infinity,
+                              menuHeight: 200,
+                              onSelected: (reason) {
                                 setState(() {
                                   _selectedReason = reason;
                                   _errorMessage = null;
                                 });
                               },
+                              dropdownMenuEntries: _options
+                                  .map(
+                                    (reason) => DropdownMenuEntry<String>(
+                                      value: reason,
+                                      label: reason,
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                             if (_selectedReason == _otherOption)
                               CustomTextField(
@@ -148,15 +144,6 @@ class _ReportFormUiState extends State<ReportFormUi> {
                                 minLines: 3,
                                 maxLines: 5,
                                 onChanged: (_) => setState(() {}),
-                              ),
-                            if (_hasReported)
-                              Text(
-                                '${widget.userNickname} has been reported',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.green,
-                                  fontSize: 20,
-                                ),
                               ),
                             if (_errorMessage != null)
                               Text(
