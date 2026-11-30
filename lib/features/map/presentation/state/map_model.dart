@@ -5,52 +5,35 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
+import 'package:frontend/features/friends/domain/entities/relation_status.dart';
+import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
-import 'package:frontend/features/friends/domain/entities/relation_status.dart';
 
 /// Data class storing state local to map (user location and posts) pulled from backend.
 /// Made with help of state management tutorial: https://docs.flutter.dev/data-and-backend/state-mgmt/simple
-/// 
-/// 
-/// 
-enum PostAgeFilter {
-  all,
-  today,
-  lastWeek,
-  lastMonth,
-}
+///
+///
+///
+enum PostAgeFilter { all, today, lastWeek, lastMonth }
 
-enum PostAuthorFilter {
-  all,
-  friends,
-  strangers,
-}
+enum PostAuthorFilter { all, friends, strangers }
 
+enum PostReadFilter { all, read, unread }
 
-enum PostReadFilter { all,
- read,
- unread }
-
- 
 class MapModel extends ChangeNotifier {
   MapModel({required this._postsRepository, required this._authStorage});
 
-
   static const double postSearchRadius = 50;
-
 
   static const double maxPostViewDistance = 10.0;
 
- 
   static const Duration postPollInterval = Duration(seconds: 10);
 
   final PostsRepository _postsRepository;
-
 
   final AuthStorage _authStorage;
 
@@ -63,10 +46,15 @@ class MapModel extends ChangeNotifier {
   LatLng _userLocation = LatLng(0, 0);
   bool _isFirstLocation = true;
 
-
   LatLng? _focusedLocation;
   bool _isTrackingUserLocation = true;
 
+  int? _selectedPostId;
+
+  int? get selectedPostId => _selectedPostId;
+
+  bool isPostSelected(Post post) =>
+      post.id != null && post.id == _selectedPostId;
 
   String? _lastViewedProfileNickname;
 
@@ -75,7 +63,6 @@ class MapModel extends ChangeNotifier {
   PostAgeFilter _ageFilter = PostAgeFilter.all;
 
   PostAuthorFilter _authorFilter = PostAuthorFilter.all;
-
 
   Set<int> _readPostIds = {};
   final Set<int> _markingReadPostIds = {};
@@ -92,7 +79,6 @@ class MapModel extends ChangeNotifier {
     notifyListeners();
   }
 
-
   Set<String> _friendNicknames = {};
   String? _loggedInNickname;
 
@@ -101,6 +87,7 @@ class MapModel extends ChangeNotifier {
 
   PostAgeFilter get ageFilter => _ageFilter;
   bool get filtersVisible => _filtersVisible;
+
   /// which post is currently being viewed.
   /// this is slightly messy coupling with MapUi, but it's not a massive issue,
   /// and keeping it here allows for easier routing during post viewing.
@@ -146,8 +133,6 @@ class MapModel extends ChangeNotifier {
   /// Getter for posts
   UnmodifiableListView<Post> get posts => UnmodifiableListView(_posts);
 
-
-  
   bool get isFetchingPosts => _isFetchingPosts;
 
   List<Post> get visiblePosts {
@@ -155,18 +140,14 @@ class MapModel extends ChangeNotifier {
 
     final DateTime? cutoff = switch (_ageFilter) {
       PostAgeFilter.all => null,
-      PostAgeFilter.today =>
-        DateTime(now.year, now.month, now.day),
-      PostAgeFilter.lastWeek =>
-        now.subtract(const Duration(days: 7)),
-      PostAgeFilter.lastMonth =>
-        now.subtract(const Duration(days: 30)),
+      PostAgeFilter.today => DateTime(now.year, now.month, now.day),
+      PostAgeFilter.lastWeek => now.subtract(const Duration(days: 7)),
+      PostAgeFilter.lastMonth => now.subtract(const Duration(days: 30)),
     };
 
     return _posts.where((post) {
       // Filter by age.
-      if (cutoff != null &&
-          post.postedAt.toLocal().isBefore(cutoff)) {
+      if (cutoff != null && post.postedAt.toLocal().isBefore(cutoff)) {
         return false;
       }
 
@@ -198,7 +179,6 @@ class MapModel extends ChangeNotifier {
     }).toList();
   }
 
-
   Post? get postToView => _postToView;
 
   List<Drawing>? get drawingsOnPostToView => _drawingsOnPostToView;
@@ -223,8 +203,10 @@ class MapModel extends ChangeNotifier {
       log("Can't view post because its ID is null!");
       return;
     }
+    _selectedPostId = post.id;
     if (!isPostWithinViewDistance(post)) {
       debugPrint('Cannot open post ${post.id}: user is farther than 10 meters');
+      notifyListeners();
       return;
     }
     List<Drawing> drawings;
@@ -249,8 +231,9 @@ class MapModel extends ChangeNotifier {
     _lastViewedProfileNickname = profileNickname;
     _isTrackingUserLocation = false;
     _focusedLocation = LatLng(post.latitude, post.longitude);
+    _selectedPostId = post.id;
 
-    recenterMap(_focusedLocation!, 19.4, 0.0);
+    moveMap(_focusedLocation!, 19.4, 0.0);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -297,7 +280,9 @@ class MapModel extends ChangeNotifier {
 
     _isTrackingUserLocation = false;
     _focusedLocation = LatLng(targetPost.latitude, targetPost.longitude);
-    recenterMap(_focusedLocation!, 19.4, 0.0);
+    _selectedPostId = targetPost.id;
+
+    moveMap(_focusedLocation!, 19.4, 0.0);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -324,13 +309,15 @@ class MapModel extends ChangeNotifier {
     _isTrackingUserLocation = true;
     _focusedLocation = null;
     _lastViewedProfileNickname = null;
-    recenterMap(_userLocation, 19.4, 0.0);
+    _selectedPostId = null;
+    moveMap(_userLocation, 19.4, 0.0);
     unawaited(refreshPosts());
   }
 
   /// Clears profile return shortcut
   void clearProfileReturn() {
     _lastViewedProfileNickname = null;
+    _selectedPostId = null;
     notifyListeners();
   }
 
@@ -374,17 +361,15 @@ class MapModel extends ChangeNotifier {
     }
   }
 
-  
-void _startPostPolling() {
-  unawaited(loadReadPostIds());
-  unawaited(refreshPosts());
+  void _startPostPolling() {
+    unawaited(loadReadPostIds());
+    unawaited(refreshPosts());
 
-  _postPollTimer = Timer.periodic(
-    postPollInterval,
-    (_) => unawaited(refreshPosts()),
-  );
-}
-
+    _postPollTimer = Timer.periodic(
+      postPollInterval,
+      (_) => unawaited(refreshPosts()),
+    );
+  }
 
   /// Call to start updating the user's location
   void startUserLocationUpdates() async {
@@ -587,103 +572,97 @@ void _startPostPolling() {
     super.dispose();
   }
 
-
-void toggleFilters() {
-  _filtersVisible = !_filtersVisible;
-  notifyListeners();
-}
-
-void setAgeFilter(PostAgeFilter value) {
-  _ageFilter = value;
-  notifyListeners();
-}
-
-void setAuthorFilter(PostAuthorFilter value) {
-  _authorFilter = value;
-  notifyListeners();
-}
-
-void setFriendNicknames({
-  required Set<String> friendNicknames,
-  required String currentNickname,
-}) {
-  _friendNicknames = friendNicknames;
-  _loggedInNickname = currentNickname;
-  notifyListeners();
-}
-
-
-Future<void> loadFriends(
-  RelationRepository relationRepository,
-) async {
-  final userId = await _authStorage.readId();
-  final nickname = await _authStorage.readNickname();
-
-  if (userId == null || nickname == null) {
-    return;
-  }
-
-  try {
-    final relations = await relationRepository.getRelations(
-      userId,
-      RelationStatus.accepted,
-    );
-
-    final friendNicknames = relations.map((relation) {
-      if (relation.senderNickname == nickname) {
-        return relation.receiverNickname;
-      }
-
-      return relation.senderNickname;
-    }).where((name) => name.isNotEmpty).toSet();
-
-    if (_isDisposed) return;
-
-    setFriendNicknames(
-      friendNicknames: friendNicknames,
-      currentNickname: nickname,
-    );
-  } catch (e) {
-    debugPrint('Failed to load friends: $e');
-  }
-}
-
-
-Future<void> loadReadPostIds() async {
-  try {
-    final ids = await _postsRepository.getReadPostIds();
-
-    if (_isDisposed) return;
-
-    _readPostIds.addAll(ids);
+  void toggleFilters() {
+    _filtersVisible = !_filtersVisible;
     notifyListeners();
-  } catch (e) {
-    debugPrint('Failed to load read posts: $e');
-  }
-}
-
-Future<void> _markPostAsRead(int postId) async {
-  if (_readPostIds.contains(postId) ||
-      _markingReadPostIds.contains(postId)) {
-    return;
   }
 
-  _markingReadPostIds.add(postId);
-
-  try {
-    await _postsRepository.markPostAsRead(postId);
-
-    if (_isDisposed) return;
-
-    _readPostIds.add(postId);
+  void setAgeFilter(PostAgeFilter value) {
+    _ageFilter = value;
     notifyListeners();
-  } catch (e) {
-    debugPrint('Failed to mark post $postId as read: $e');
-  } finally {
-    _markingReadPostIds.remove(postId);
   }
-}
 
+  void setAuthorFilter(PostAuthorFilter value) {
+    _authorFilter = value;
+    notifyListeners();
+  }
 
+  void setFriendNicknames({
+    required Set<String> friendNicknames,
+    required String currentNickname,
+  }) {
+    _friendNicknames = friendNicknames;
+    _loggedInNickname = currentNickname;
+    notifyListeners();
+  }
 
+  Future<void> loadFriends(RelationRepository relationRepository) async {
+    final userId = await _authStorage.readId();
+    final nickname = await _authStorage.readNickname();
+
+    if (userId == null || nickname == null) {
+      return;
+    }
+
+    try {
+      final relations = await relationRepository.getRelations(
+        userId,
+        RelationStatus.accepted,
+      );
+
+      final friendNicknames = relations
+          .map((relation) {
+            if (relation.senderNickname == nickname) {
+              return relation.receiverNickname;
+            }
+
+            return relation.senderNickname;
+          })
+          .where((name) => name.isNotEmpty)
+          .toSet();
+
+      if (_isDisposed) return;
+
+      setFriendNicknames(
+        friendNicknames: friendNicknames,
+        currentNickname: nickname,
+      );
+    } catch (e) {
+      debugPrint('Failed to load friends: $e');
+    }
+  }
+
+  Future<void> loadReadPostIds() async {
+    try {
+      final ids = await _postsRepository.getReadPostIds();
+
+      if (_isDisposed) return;
+
+      _readPostIds.addAll(ids);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to load read posts: $e');
+    }
+  }
+
+  Future<void> _markPostAsRead(int postId) async {
+    if (_readPostIds.contains(postId) || _markingReadPostIds.contains(postId)) {
+      return;
+    }
+
+    _markingReadPostIds.add(postId);
+
+    try {
+      await _postsRepository.markPostAsRead(postId);
+
+      if (_isDisposed) return;
+
+      _readPostIds.add(postId);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to mark post $postId as read: $e');
+    } finally {
+      _markingReadPostIds.remove(postId);
+    }
+  }
 }

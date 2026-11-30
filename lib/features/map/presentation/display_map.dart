@@ -74,13 +74,18 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
     List<Post> posts,
     ValueChanged<Post> onViewPost,
     bool Function(Post) isPostRead,
+    bool Function(Post) isPostSelected,
   ) {
     final markers = <Marker>[];
 
     for (final post in posts) {
-      final pin = PostPin(post: post, onViewPost: onViewPost);
-
+      final isSelected = isPostSelected(post);
       final isRead = isPostRead(post);
+      final pin = PostPin(
+        post: post,
+        onViewPost: onViewPost,
+        isSelected: isSelected,
+      );
 
       markers.add(
         Marker(
@@ -88,7 +93,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
           point: LatLng(post.latitude, post.longitude),
           width: 80,
           height: 80,
-          child: isRead
+          child: (isRead && !isSelected)
               ? Opacity(
                   opacity: 0.5,
                   child: ColorFiltered(
@@ -197,18 +202,6 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                     ~InteractiveFlag.drag &
                     ~InteractiveFlag.pinchMove,
               ),
-              onPositionChanged: (camera, hasGesture) {
-                final target = map.currentFocusLocation;
-
-                if (camera.center.latitude != target.latitude ||
-                    camera.center.longitude != target.longitude) {
-                  mapModel.mapController.moveAndRotate(
-                    target,
-                    camera.zoom,
-                    camera.rotation,
-                  );
-                }
-              },
             ),
             children: [
               TileLayer(
@@ -251,6 +244,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                     map.visiblePosts,
                     map.requestPostView,
                     map.isPostRead,
+                    map.isPostSelected,
                   ),
                   maxClusterRadius: 60,
                   size: const Size(48, 48),

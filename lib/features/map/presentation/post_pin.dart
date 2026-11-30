@@ -6,10 +6,16 @@ import 'package:provider/provider.dart';
 /// custom mini-widget describing a post's pin.
 /// it can be clicked on to trigger a callback (which will be used for displaying the post)
 class PostPin extends StatelessWidget {
-  const PostPin({super.key, required this.post, required this.onViewPost});
+  const PostPin({
+    super.key,
+    required this.post,
+    required this.onViewPost,
+    this.isSelected = false,
+  });
 
   final Post post;
   final ValueChanged<Post> onViewPost;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +38,9 @@ class PostPin extends StatelessWidget {
         } catch (_) {}
         onViewPost(post);
       },
-      icon: const Icon(Icons.location_pin, color: Colors.green, size: 40),
+      icon: isSelected
+          ? const Icon(Icons.location_pin, color: Colors.amber, size: 40)
+          : const Icon(Icons.location_pin, color: Colors.green, size: 40),
     );
   }
 }
