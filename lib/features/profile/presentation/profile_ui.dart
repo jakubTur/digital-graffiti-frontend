@@ -236,19 +236,20 @@ class _ProfileUiState extends State<ProfileUi> {
         children: [
           Row(
             children: [
-              if (status != RelationStatus.self &&
-                  (status != RelationStatus.blocked)) ...[
+              if (status != RelationStatus.self) ...[
                 IconButton(
-                  onPressed: _blockUser,
+                  onPressed: _reportUser,
                   iconSize: 40,
-                  icon: const Icon(Icons.block, color: Colors.black),
+                  icon: const Icon(Icons.report, color: Colors.black),
                 ),
+                if (status != RelationStatus.blocked) ...[
+                  IconButton(
+                    onPressed: _blockUser,
+                    iconSize: 40,
+                    icon: const Icon(Icons.block, color: Colors.black),
+                  ),
+                ],
               ],
-              IconButton(
-                onPressed: _reportUser,
-                iconSize: 40,
-                icon: const Icon(Icons.report, color: Colors.black),
-              ),
               const Spacer(),
               IconButton(
                 onPressed: () {
@@ -345,19 +346,11 @@ class _ProfileUiState extends State<ProfileUi> {
                 ],
 
                 RelationStatus.declined => [
-                  if (initiator == RelationInitiator.self) ...[
-                    CustomButton(
-                      text: 'Friend request sent',
-                      onPressed: () {},
-                      backgroundColor: Colors.grey,
-                    ),
-                  ] else ...[
-                    CustomButton(
-                      text: 'Send friend request',
-                      onPressed: _sendFriendRequest,
-                      backgroundColor: Colors.deepPurple,
-                    ),
-                  ],
+                  CustomButton(
+                    text: 'Send friend request',
+                    onPressed: _sendFriendRequest,
+                    backgroundColor: Colors.deepPurple,
+                  ),
                 ],
 
                 RelationStatus.none => [
@@ -472,6 +465,7 @@ class _ProfileUiState extends State<ProfileUi> {
               ),
             ],
           ] else ...[
+            const SizedBox(height: 40),
             ...switch (initiator) {
               null => throw UnimplementedError(),
 
@@ -481,21 +475,23 @@ class _ProfileUiState extends State<ProfileUi> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
-                    fontSize: 30,
+                    fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: CustomButton(
-                        text: 'Unblock user',
-                        onPressed: _unblockUser,
-                        backgroundColor: Colors.red,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 60),
+                CustomButton(
+                  text: 'Unblock user',
+                  onPressed: _unblockUser,
+                  backgroundColor: Colors.red,
+                  fontSize: 20,
+                  height: 60,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32.0,
+                    vertical: 16.0,
+                  ),
                 ),
+                const SizedBox(height: 10),
               ],
 
               RelationInitiator.otherUser => [
@@ -504,10 +500,11 @@ class _ProfileUiState extends State<ProfileUi> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
-                    fontSize: 30,
+                    fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                const SizedBox(height: 40),
               ],
             },
           ],
