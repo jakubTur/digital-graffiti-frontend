@@ -1,11 +1,10 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
-import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/map/presentation/post_pin.dart';
+import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -17,8 +16,7 @@ class DisplayMap extends StatefulWidget {
   State<DisplayMap> createState() => _DisplayMapState();
 }
 
-class _DisplayMapState extends State<DisplayMap>
-    with TickerProviderStateMixin {
+class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   late final AnimationController _expandController;
   late final AnimationController _fadeController;
   late final Animation<double> _expandAnimation;
@@ -62,21 +60,12 @@ class _DisplayMapState extends State<DisplayMap>
     super.dispose();
   }
 
-  Marker createMarkerFromData(
-    LatLng location,
-    IconData icon,
-    Color color,
-  ) {
+  Marker createMarkerFromData(LatLng location, IconData icon, Color color) {
     return Marker(
       point: location,
       width: 80,
       height: 80,
-      child: Icon(
-        icon,
-        color: color,
-        size: 24,
-        semanticLabel: 'Marker',
-      ),
+      child: Icon(icon, color: color, size: 24, semanticLabel: 'Marker'),
     );
   }
 
@@ -85,16 +74,18 @@ class _DisplayMapState extends State<DisplayMap>
     List<Post> posts,
     ValueChanged<Post> onViewPost,
     bool Function(Post) isPostRead,
+    bool Function(Post) isPostSelected,
   ) {
     final markers = <Marker>[];
 
     for (final post in posts) {
+      final isSelected = isPostSelected(post);
+      final isRead = isPostRead(post);
       final pin = PostPin(
         post: post,
         onViewPost: onViewPost,
+        isSelected: isSelected,
       );
-
-      final isRead = isPostRead(post);
 
       markers.add(
         Marker(
@@ -102,15 +93,31 @@ class _DisplayMapState extends State<DisplayMap>
           point: LatLng(post.latitude, post.longitude),
           width: 80,
           height: 80,
-          child: isRead
+          child: (isRead && !isSelected)
               ? Opacity(
                   opacity: 0.5,
                   child: ColorFiltered(
                     colorFilter: const ColorFilter.matrix([
-                      0.2126, 0.7152, 0.0722, 0, 0,
-                      0.2126, 0.7152, 0.0722, 0, 0,
-                      0.2126, 0.7152, 0.0722, 0, 0,
-                      0, 0, 0, 1, 0,
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      0,
+                      0,
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      0,
+                      0,
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
                     ]),
                     child: pin,
                   ),
@@ -135,15 +142,12 @@ class _DisplayMapState extends State<DisplayMap>
 
     const earthCircumference = 40075016.686;
 
-    final metersPerPixelAtZoom0 =
-        (earthCircumference * validLatCos) / 256.0;
+    final metersPerPixelAtZoom0 = (earthCircumference * validLatCos) / 256.0;
 
-    final screenRadiusPx =
-        math.min(size.width, size.height) / 2.0;
+    final screenRadiusPx = math.min(size.width, size.height) / 2.0;
 
     final scale =
-        (screenRadiusPx * metersPerPixelAtZoom0) /
-        MapModel.postSearchRadius;
+        (screenRadiusPx * metersPerPixelAtZoom0) / MapModel.postSearchRadius;
 
     return math.log(scale) / math.ln2;
   }
@@ -184,9 +188,7 @@ class _DisplayMapState extends State<DisplayMap>
               if (delta != 0) {
                 final controller = mapModel.mapController;
 
-                controller.rotate(
-                  controller.camera.rotation - delta * 0.5,
-                );
+                controller.rotate(controller.camera.rotation - delta * 0.5);
               }
             }
           },
@@ -195,42 +197,26 @@ class _DisplayMapState extends State<DisplayMap>
             options: MapOptions(
               minZoom: minZoom,
               interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all &
+                flags:
+                    InteractiveFlag.all &
                     ~InteractiveFlag.drag &
                     ~InteractiveFlag.pinchMove,
               ),
-              onPositionChanged: (camera, hasGesture) {
-                final target = map.currentFocusLocation;
-
-                if (camera.center.latitude != target.latitude ||
-                    camera.center.longitude != target.longitude) {
-                  mapModel.mapController.moveAndRotate(
-                    target,
-                    camera.zoom,
-                    camera.rotation,
-                  );
-                }
-              },
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'digital-graffiti',
               ),
 
               // Keep the search-radius animation from dev.
               AnimatedBuilder(
-                animation: Listenable.merge([
-                  _expandAnimation,
-                  _fadeAnimation,
-                ]),
+                animation: Listenable.merge([_expandAnimation, _fadeAnimation]),
                 builder: (context, _) {
                   final fadeValue = _fadeAnimation.value;
                   final expandValue = _expandAnimation.value;
 
-                  if (fadeValue <= 0.0 &&
-                      !map.isFetchingPosts) {
+                  if (fadeValue <= 0.0 && !map.isFetchingPosts) {
                     return const SizedBox.shrink();
                   }
 
@@ -238,12 +224,9 @@ class _DisplayMapState extends State<DisplayMap>
                     circles: [
                       CircleMarker(
                         point: map.userLocation,
-                        radius: MapModel.postSearchRadius *
-                            expandValue,
+                        radius: MapModel.postSearchRadius * expandValue,
                         useRadiusInMeter: true,
-                        color: Colors.blue.withValues(
-                          alpha: 0.15 * fadeValue,
-                        ),
+                        color: Colors.blue.withValues(alpha: 0.15 * fadeValue),
                         borderColor: Colors.blue.withValues(
                           alpha: 0.5 * fadeValue,
                         ),
@@ -261,6 +244,7 @@ class _DisplayMapState extends State<DisplayMap>
                     map.visiblePosts,
                     map.requestPostView,
                     map.isPostRead,
+                    map.isPostSelected,
                   ),
                   maxClusterRadius: 60,
                   size: const Size(48, 48),
@@ -287,14 +271,13 @@ class _DisplayMapState extends State<DisplayMap>
                         return SafeArea(
                           child: SizedBox(
                             height:
-                                MediaQuery.sizeOf(sheetContext).height *
-                                0.6,
+                                MediaQuery.sizeOf(sheetContext).height * 0.6,
                             child: Column(
                               children: [
                                 Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: Text(
-                                    '${clusterPosts.length} posts in this cluster',
+                                    '${clusterPosts.length} posts nearby',
                                     style: Theme.of(sheetContext)
                                         .textTheme
                                         .titleLarge,
@@ -311,9 +294,7 @@ class _DisplayMapState extends State<DisplayMap>
                                           Icons.article_outlined,
                                         ),
                                         title: Text('Post #${post.id}'),
-                                        subtitle: Text(
-                                          'By ${post.username}',
-                                        ),
+                                        subtitle: Text('By ${post.username}'),
                                         onTap: () {
                                           Navigator.of(sheetContext).pop();
                                           map.requestPostView(post);
@@ -335,10 +316,7 @@ class _DisplayMapState extends State<DisplayMap>
                       decoration: BoxDecoration(
                         color: Colors.deepPurple,
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white,
-                          width: 3,
-                        ),
+                        border: Border.all(color: Colors.white, width: 3),
                       ),
                       alignment: Alignment.center,
                       child: Text(
