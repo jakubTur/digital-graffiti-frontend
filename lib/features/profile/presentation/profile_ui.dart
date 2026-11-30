@@ -192,15 +192,37 @@ class _ProfileUiState extends State<ProfileUi> {
     });
   }
 
-  //TODO: implement blocking after table refactor
-
-  void _blockUser() {}
+  Future<void> _blockUser() async {
+    final userNickname = await _getUserNickname();
+    if (userNickname == null) return;
+    setState(() {
+      status = RelationStatus.blocked;
+      initiator = RelationInitiator.self;
+    });
+    RelationNicknameRequest request = RelationNicknameRequest(
+      senderNickname: userNickname,
+      receiverNickname: widget._nickname,
+      status: RelationStatus.blocked,
+    );
+    RelationResponse currentRelation = await widget._relationRepository
+        .getRelationByNicknames(userNickname, widget._nickname);
+    if (currentRelation.status == RelationStatus.none) {
+      await widget._relationRepository.createRelationByNicknames(request);
+    } else {
+      await widget._relationRepository.updateRelation(request);
+    }
+  }
 
   void _reportUser() {
     widget._onReportPressed();
   }
 
-  void _unblockUser() {}
+  Future<void> _unblockUser() async {
+    setState(() {
+      status = RelationStatus.none;
+    });
+    await widget._relationRepository.unblockUser(widget._nickname);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -214,18 +236,19 @@ class _ProfileUiState extends State<ProfileUi> {
         children: [
           Row(
             children: [
-              if (status != RelationStatus.self) ...[
-                IconButton(
-                  onPressed: _reportUser,
-                  iconSize: 40,
-                  icon: const Icon(Icons.report, color: Colors.black),
-                ),
+              if (status != RelationStatus.self &&
+                  (status != RelationStatus.blocked)) ...[
                 IconButton(
                   onPressed: _blockUser,
                   iconSize: 40,
                   icon: const Icon(Icons.block, color: Colors.black),
                 ),
               ],
+              IconButton(
+                onPressed: _reportUser,
+                iconSize: 40,
+                icon: const Icon(Icons.report, color: Colors.black),
+              ),
               const Spacer(),
               IconButton(
                 onPressed: () {
@@ -350,7 +373,7 @@ class _ProfileUiState extends State<ProfileUi> {
                   ),
                 ],
 
-                RelationStatus.blocked => throw UnimplementedError(),
+                RelationStatus.blocked => const [],
 
                 RelationStatus.self => [
                   Row(
@@ -455,6 +478,7 @@ class _ProfileUiState extends State<ProfileUi> {
               RelationInitiator.self => [
                 const Text(
                   'This user has been blocked',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
                     fontSize: 30,
@@ -477,6 +501,7 @@ class _ProfileUiState extends State<ProfileUi> {
               RelationInitiator.otherUser => [
                 const Text(
                   'This user has blocked you',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
                     fontSize: 30,
