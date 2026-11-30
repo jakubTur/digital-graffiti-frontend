@@ -11,10 +11,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../auth/data/datasources/auth_storage.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/popup_text.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../auth/data/datasources/auth_storage.dart';
 import '../../friends/domain/entities/relation_initiator.dart';
 import '../../friends/domain/entities/relation_status.dart';
 
@@ -192,15 +192,37 @@ class _ProfileUiState extends State<ProfileUi> {
     });
   }
 
-  //TODO: implement blocking after table refactor
-
-  void _blockUser() {}
+  Future<void> _blockUser() async {
+    final userNickname = await _getUserNickname();
+    if (userNickname == null) return;
+    setState(() {
+      status = RelationStatus.blocked;
+      initiator = RelationInitiator.self;
+    });
+    RelationNicknameRequest request = RelationNicknameRequest(
+      senderNickname: userNickname,
+      receiverNickname: widget._nickname,
+      status: RelationStatus.blocked,
+    );
+    RelationResponse currentRelation = await widget._relationRepository
+        .getRelationByNicknames(userNickname, widget._nickname);
+    if (currentRelation.status == RelationStatus.none) {
+      await widget._relationRepository.createRelationByNicknames(request);
+    } else {
+      await widget._relationRepository.updateRelation(request);
+    }
+  }
 
   void _reportUser() {
     widget._onReportPressed();
   }
 
-  void _unblockUser() {}
+  Future<void> _unblockUser() async {
+    setState(() {
+      status = RelationStatus.none;
+    });
+    await widget._relationRepository.unblockUser(widget._nickname);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,12 +242,13 @@ class _ProfileUiState extends State<ProfileUi> {
                   iconSize: 40,
                   icon: const Icon(Icons.report, color: Colors.black),
                 ),
-                // TODO: uncomment when blocking implemented
-                // IconButton(
-                //   onPressed: _blockUser,
-                //   iconSize: 40,
-                //   icon: const Icon(Icons.block, color: Colors.black),
-                // ),
+                if (status != RelationStatus.blocked) ...[
+                  IconButton(
+                    onPressed: _blockUser,
+                    iconSize: 40,
+                    icon: const Icon(Icons.block, color: Colors.black),
+                  ),
+                ],
               ],
               const Spacer(),
               IconButton(
@@ -323,19 +346,11 @@ class _ProfileUiState extends State<ProfileUi> {
                 ],
 
                 RelationStatus.declined => [
-                  if (initiator == RelationInitiator.self) ...[
-                    CustomButton(
-                      text: 'Friend request sent',
-                      onPressed: () {},
-                      backgroundColor: Colors.grey,
-                    ),
-                  ] else ...[
-                    CustomButton(
-                      text: 'Send friend request',
-                      onPressed: _sendFriendRequest,
-                      backgroundColor: Colors.deepPurple,
-                    ),
-                  ],
+                  CustomButton(
+                    text: 'Send friend request',
+                    onPressed: _sendFriendRequest,
+                    backgroundColor: Colors.deepPurple,
+                  ),
                 ],
 
                 RelationStatus.none => [
@@ -351,7 +366,7 @@ class _ProfileUiState extends State<ProfileUi> {
                   ),
                 ],
 
-                RelationStatus.blocked => throw UnimplementedError(),
+                RelationStatus.blocked => const [],
 
                 RelationStatus.self => [
                   Row(
@@ -450,40 +465,46 @@ class _ProfileUiState extends State<ProfileUi> {
               ),
             ],
           ] else ...[
+            const SizedBox(height: 40),
             ...switch (initiator) {
               null => throw UnimplementedError(),
 
               RelationInitiator.self => [
                 const Text(
                   'This user has been blocked',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
-                    fontSize: 30,
+                    fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: CustomButton(
-                        text: 'Unblock user',
-                        onPressed: _unblockUser,
-                        backgroundColor: Colors.red,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 60),
+                CustomButton(
+                  text: 'Unblock user',
+                  onPressed: _unblockUser,
+                  backgroundColor: Colors.red,
+                  fontSize: 20,
+                  height: 60,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32.0,
+                    vertical: 16.0,
+                  ),
                 ),
+                const SizedBox(height: 10),
               ],
 
               RelationInitiator.otherUser => [
                 const Text(
                   'This user has blocked you',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.black,
-                    fontSize: 30,
+                    fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                const SizedBox(height: 40),
               ],
             },
           ],

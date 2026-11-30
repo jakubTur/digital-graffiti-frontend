@@ -10,7 +10,7 @@ class RelationsRemoteDataSource {
   RelationsRemoteDataSource(this.api);
 
   Future<void> createRelation(RelationRequest request) async {
-    await api.post('/api/relations', body: request.toJson());
+    await api.post('/api/relation', body: request.toJson());
   }
 
   Future<RelationResponse> getRelationByRelationId(int id) async {
@@ -37,6 +37,7 @@ class RelationsRemoteDataSource {
         senderNickname: '',
         receiverNickname: '',
         status: RelationStatus.none,
+        blocked: false,
       );
     }
     return RelationResponse.fromJson(
@@ -56,6 +57,7 @@ class RelationsRemoteDataSource {
         senderNickname: firstNickname,
         receiverNickname: secondNickname,
         status: RelationStatus.none,
+        blocked: false,
       );
     }
     return RelationResponse.fromJson(
@@ -77,6 +79,7 @@ class RelationsRemoteDataSource {
   Future<void> updateRelation(RelationNicknameRequest request) async {
     await api.put('/api/relations', body: request.toJson());
   }
+
   Future<void> unblockUser(String nickname) async {
     await api.post('/api/relations/unblock/$nickname', body: {});
   }

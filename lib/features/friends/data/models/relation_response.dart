@@ -5,11 +5,13 @@ class RelationResponse {
     required this.senderNickname,
     required this.receiverNickname,
     required this.status,
+    required this.blocked,
   });
 
   final String senderNickname;
   final String receiverNickname;
   final RelationStatus status;
+  final bool blocked;
 
   factory RelationResponse.fromJson(Map<String, dynamic> json) {
     final statusStr = json['status'] as String? ?? '';
@@ -21,6 +23,7 @@ class RelationResponse {
       senderNickname: json['senderNickname'] as String? ?? '',
       receiverNickname: json['receiverNickname'] as String? ?? '',
       status: status,
+      blocked: json['blocked'] as bool,
     );
   }
 }
