@@ -9,6 +9,8 @@ import '../../../core/widgets/form_main_text.dart';
 import '../data/datasources/auth_storage.dart';
 import '../data/models/login_request.dart';
 import '../domain/repositories/user_repository.dart';
+import 'dart:convert';
+import 'package:frontend/core/errors/api_exception.dart';
 
 class LoginUi extends StatefulWidget {
   final UserRepository repo;
@@ -61,12 +63,46 @@ class _LoginUiState extends State<LoginUi> {
       await prefs.setBool('isLoggedIn', _rememberUser);
       if (!mounted) return;
       context.go('/map');
-    } catch (e) {
+    
+    } on ApiException catch (error) {
+      String? errorCode;
+
+      try {
+        final response = jsonDecode(error.message);
+
+        if (response is Map) {
+          errorCode = response['code']?.toString();
+        }
+      } on FormatException {
+        errorCode = null;
+      }
+
+      String message;
+
+      if (error.statusCode == 403 &&
+          errorCode == 'ACCOUNT_BANNED') {
+        message = 'Your account has been banned.';
+      } else if (error.statusCode == 403) {
+        message = 'Please verify your email before logging in.';
+      } else if (error.statusCode == 401) {
+        message = 'Email or password is incorrect';
+      } else {
+        message = 'Login failed. Please try again.';
+      }
+
       if (!mounted) return;
+
       setState(() {
-        _credentialsError = 'Email or password is incorrect';
+        _credentialsError = message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _credentialsError = 'Login failed. Please try again.';
       });
     }
+
   }
 
   @override

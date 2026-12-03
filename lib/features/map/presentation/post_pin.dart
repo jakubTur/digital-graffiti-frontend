@@ -1,10 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:provider/provider.dart';
 
-/// custom mini-widget describing a post's pin.
-/// it can be clicked on to trigger a callback (which will be used for displaying the post)
+/// Marker for a graffiti post on the map.
 class PostPin extends StatelessWidget {
   const PostPin({
     super.key,
@@ -20,27 +20,84 @@ class PostPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'View post',
+      tooltip: 'Post options',
       onPressed: () {
-        try {
-          final mapModel = context.read<MapModel>();
-          if (!mapModel.isPostWithinViewDistance(post)) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'You must be within 10 meters to open this post.',
-                ),
-                duration: Duration(seconds: 2),
+        final mapModel = context.read<MapModel>();
+
+        final canView =
+            mapModel.isPostWithinViewDistance(post);
+
+        showModalBottomSheet<void>(
+          context: context,
+          builder: (sheetContext) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    title: Text('Post #${post.id}'),
+                    subtitle: Text('By ${post.username}'),
+                  ),
+
+                  const Divider(),
+
+                  // SCRUM-150: Select navigation destination.
+                  ListTile(
+                    leading: const Icon(
+                      Icons.directions_walk,
+                      color: Colors.blue,
+                    ),
+                    title: const Text('Track post'),
+                    subtitle: const Text(
+                      'Show walking route to this post',
+                    ),
+                    enabled: post.id != null,
+                    onTap: post.id == null
+                        ? null
+                        : () {
+                            Navigator.of(sheetContext).pop();
+                            mapModel.startNavigationTo(post);
+                          },
+                  ),
+
+                  // Viewing still requires being within 10 meters.
+                  ListTile(
+                    leading: const Icon(
+                      Icons.visibility,
+                    ),
+                    title: const Text('View post'),
+                    subtitle: Text(
+                      canView
+                          ? 'Open graffiti'
+                          : 'Move within 10 meters to view',
+                    ),
+                    enabled: canView,
+                    onTap: canView
+                        ? () {
+                            Navigator.of(sheetContext).pop();
+                            onViewPost(post);
+                          }
+                        : null,
+                  ),
+
+                  const SizedBox(height: 12),
+                ],
               ),
             );
-            return;
-          }
-        } catch (_) {}
-        onViewPost(post);
+          },
+        );
       },
       icon: isSelected
-          ? const Icon(Icons.location_pin, color: Colors.amber, size: 40)
-          : const Icon(Icons.location_pin, color: Colors.green, size: 40),
+          ? const Icon(
+              Icons.location_pin,
+              color: Colors.amber,
+              size: 40,
+            )
+          : const Icon(
+              Icons.location_pin,
+              color: Colors.green,
+              size: 40,
+            ),
     );
   }
 }

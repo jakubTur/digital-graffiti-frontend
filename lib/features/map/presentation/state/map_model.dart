@@ -12,6 +12,7 @@ import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:frontend/features/map/presentation/data/walking_route_service.dart';
 
 /// Data class storing state local to map (user location and posts) pulled from backend.
 /// Made with help of state management tutorial: https://docs.flutter.dev/data-and-backend/state-mgmt/simple
@@ -49,12 +50,155 @@ class MapModel extends ChangeNotifier {
   LatLng? _focusedLocation;
   bool _isTrackingUserLocation = true;
 
+
+
+  
   int? _selectedPostId;
 
   int? get selectedPostId => _selectedPostId;
 
   bool isPostSelected(Post post) =>
       post.id != null && post.id == _selectedPostId;
+
+
+
+  
+  Post? _navigationTarget;
+
+  Post? get navigationTarget => _navigationTarget;
+
+  double? get distanceToNavigationTargetMeters {
+    final target = _navigationTarget;
+
+    if (target == null || _isFirstLocation) {
+      return null;
+    }
+
+    return Geolocator.distanceBetween(
+      _userLocation.latitude,
+      _userLocation.longitude,
+      target.latitude,
+      target.longitude,
+    );
+  }
+
+
+  List<LatLng> _walkingRoute = const [];
+
+  List<LatLng> get walkingRoute => _walkingRoute;
+
+  final WalkingRouteService _walkingRouteService =
+      WalkingRouteService();
+
+  int _routeRequestId = 0;
+  LatLng? _lastRouteOrigin;
+  DateTime? _lastRouteRequestAt;
+
+  bool _isRouteLoading = false;
+  String? _routeError;
+
+  bool get isRouteLoading => _isRouteLoading;
+  String? get routeError => _routeError;
+
+  
+  Future<void> startNavigationTo(
+    Post post, {
+    LatLng? fromLocation,
+  }) async {
+    final postId = post.id;
+
+    if (_isDisposed || postId == null) return;
+
+    final requestId = ++_routeRequestId;
+    final sameTarget = _navigationTarget?.id == postId;
+
+    _navigationTarget = post;
+    _selectedPostId = postId;
+
+    if (!sameTarget) {
+      _walkingRoute = const [];
+    }
+
+    _routeError = null;
+    _isRouteLoading = true;
+
+    notifyListeners();
+
+    if (_isFirstLocation && fromLocation == null) {
+      _routeError = 'GPS location is not available yet';
+      _isRouteLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    final routeStart = fromLocation ?? _userLocation;
+
+    _lastRouteOrigin = routeStart;
+    _lastRouteRequestAt = DateTime.now();
+
+    try {
+      final points = await _walkingRouteService.getWalkingRoute(
+        start: routeStart,
+        destination: LatLng(
+          post.latitude,
+          post.longitude,
+        ),
+      );
+
+      if (_isDisposed || requestId != _routeRequestId) {
+        return;
+      }
+
+      setWalkingRoute(postId, points);
+    } catch (error) {
+      if (_isDisposed || requestId != _routeRequestId) {
+        return;
+      }
+
+      _routeError = 'Walking route could not be calculated';
+      debugPrint('Walking route request failed: $error');
+    } finally {
+      if (!_isDisposed && requestId == _routeRequestId) {
+        _isRouteLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+
+  void setWalkingRoute(int postId, List<LatLng> points) {
+    if (_isDisposed || _navigationTarget?.id != postId) {
+      return;
+    }
+
+    _walkingRoute = List<LatLng>.unmodifiable(points);
+    notifyListeners();
+  }
+
+  void stopNavigation() {
+    if (_navigationTarget == null) return;
+
+    ++_routeRequestId;
+
+    final targetId = _navigationTarget?.id;
+
+    _navigationTarget = null;
+    _walkingRoute = const [];
+    _lastRouteOrigin = null;
+    _lastRouteRequestAt = null;
+    _routeError = null;
+    _isRouteLoading = false;
+
+    if (_selectedPostId == targetId) {
+      _selectedPostId = null;
+    }
+
+    notifyListeners();
+  }
+
+
+
+
 
   String? _lastViewedProfileNickname;
 
@@ -387,6 +531,32 @@ class MapModel extends ChangeNotifier {
             ),
           ).listen((Position position) {
             LatLng coordinates = LatLng(position.latitude, position.longitude);
+
+            final target = _navigationTarget;
+            final lastOrigin = _lastRouteOrigin;
+            final lastRequest = _lastRouteRequestAt;
+
+            if (target != null &&
+                lastOrigin != null &&
+                lastRequest != null &&
+                !_isRouteLoading &&
+                DateTime.now().difference(lastRequest) >=
+                    const Duration(seconds: 30) &&
+                Geolocator.distanceBetween(
+                      coordinates.latitude,
+                      coordinates.longitude,
+                      lastOrigin.latitude,
+                      lastOrigin.longitude,
+                    ) >=
+                    25) {
+              unawaited(
+                startNavigationTo(
+                  target,
+                  fromLocation: coordinates,
+                ),
+              );
+            }
+
             if (_isFirstLocation) {
               _userLocation = coordinates;
               _isFirstLocation = false;

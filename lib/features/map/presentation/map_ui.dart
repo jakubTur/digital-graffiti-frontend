@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:frontend/features/map/presentation/map_filter_card.dart';
 import 'package:frontend/features/map/presentation/map_ui_button.dart';
@@ -8,8 +9,6 @@ import 'package:provider/provider.dart';
 
 import '../../auth/data/datasources/auth_storage.dart';
 
-/// UI containing buttons that display above the map.
-/// stateless now that we have a separate class for post creation flow
 class MapUi extends StatelessWidget {
   const MapUi(this._authStorage, this._postCreationFlow, {super.key});
 
@@ -25,7 +24,11 @@ class MapUi extends StatelessWidget {
   Future<void> _showProfile(BuildContext context, MapModel map) async {
     final userNickname = await _authStorage.readNickname();
     if (!context.mounted || userNickname == null) return;
-    context.pushNamed('/profile', pathParameters: {'nickname': userNickname});
+
+    context.pushNamed(
+      '/profile',
+      pathParameters: {'nickname': userNickname},
+    );
   }
 
   Future<void> _showFriendsList(BuildContext context, MapModel map) async {
@@ -51,7 +54,11 @@ class MapUi extends StatelessWidget {
                     child: Consumer<MapModel>(
                       builder: (context, map, child) {
                         final nickname = map.lastViewedProfileNickname;
-                        if (nickname == null) return const SizedBox.shrink();
+
+                        if (nickname == null) {
+                          return const SizedBox.shrink();
+                        }
+
                         return Padding(
                           padding: const EdgeInsets.only(left: 12.0),
                           child: Align(
@@ -76,7 +83,10 @@ class MapUi extends StatelessWidget {
                                   pathParameters: {'nickname': nickname},
                                 );
                               },
-                              icon: const Icon(Icons.arrow_back, size: 20),
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                size: 20,
+                              ),
                               label: const Text(
                                 'Back to profile',
                                 textAlign: TextAlign.center,
@@ -127,6 +137,83 @@ class MapUi extends StatelessWidget {
               ),
 
               const Spacer(),
+
+              Consumer<MapModel>(
+                builder: (context, map, child) {
+                  final target = map.navigationTarget;
+
+                  if (target == null) {
+                    return const SizedBox.shrink();
+                  }
+                  final distance = map.distanceToNavigationTargetMeters;
+
+                  final status = map.isRouteLoading
+                      ? 'Calculating walking route...'
+                      : map.routeError ??
+                          (map.walkingRoute.length >= 2
+                              ? 'Walking route ready'
+                              : 'No route available');
+
+                  return Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            if (map.isRouteLoading)
+                              const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else
+                              const Icon(
+                                Icons.directions_walk,
+                                color: Colors.blue,
+                              ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                        Text(
+                                          'Navigating to Post #${target.id}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        if (distance != null)
+                                          Text(
+                                            distance < 1000
+                                                ? '${distance.round()} m away'
+                                                : '${(distance / 1000).toStringAsFixed(1)} km away',
+                                            style: Theme.of(context).textTheme.titleMedium,
+                                          ),
+                                        Text(
+                                          status,
+                                          style: Theme.of(context).textTheme.bodySmall,
+                                        ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Stop navigation',
+                              onPressed: map.stopNavigation,
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+
               Consumer<MapModel>(
                 builder: (context, map, child) {
                   return MapUiButton(
@@ -136,6 +223,7 @@ class MapUi extends StatelessWidget {
                   );
                 },
               ),
+
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

@@ -209,6 +209,18 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                 userAgentPackageName: 'digital-graffiti',
               ),
 
+              if (map.walkingRoute.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: map.walkingRoute,
+                      color: Colors.blueAccent,
+                      strokeWidth: 6,
+                    ),
+                  ],
+                ),
+
+
               // Keep the search-radius animation from dev.
               AnimatedBuilder(
                 animation: Listenable.merge([_expandAnimation, _fadeAnimation]),
