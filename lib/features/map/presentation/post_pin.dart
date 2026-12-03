@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/widgets/user_avatar.dart';
+import 'package:frontend/features/map/presentation/state/author_avatar_cache.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +34,18 @@ class PostPin extends StatelessWidget {
         } catch (_) {}
         onViewPost(post);
       },
-      icon: const Icon(Icons.location_pin, color: Colors.green, size: 40),
+      iconSize: 46,
+      padding: EdgeInsets.zero,
+      icon: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 3),
+        ),
+        child: UserAvatar(
+          imageUrl: context.watch<AuthorAvatarCache>().urlFor(post.username),
+          size: 40,
+        ),
+      ),
     );
   }
 }
