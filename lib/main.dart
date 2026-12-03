@@ -14,6 +14,7 @@ import 'package:frontend/features/friends/data/repositories/relation_repository_
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
 import 'package:frontend/features/friends/presentation/friends_popup.dart';
 import 'package:frontend/features/map/presentation/map_screen.dart';
+import 'package:frontend/features/map/presentation/state/author_avatar_cache.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/notifications/data/datasources/notifications_remote_data_source.dart';
 import 'package:frontend/features/notifications/data/services/push_notification_service.dart';
@@ -118,11 +119,18 @@ class MyApp extends StatelessWidget {
 
       ShellRoute(
         builder: (context, state, child) {
-          return ChangeNotifierProvider(
-            create: (_) => MapModel(
-              postsRepository: postsRepository,
-              authStorage: authStorage,
-            )..loadFriends(relationRepository),
+          return MultiProvider(
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) => MapModel(
+                  postsRepository: postsRepository,
+                  authStorage: authStorage,
+                )..loadFriends(relationRepository),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => AuthorAvatarCache(userRepository),
+              ),
+            ],
             child: child,
           );
         },
