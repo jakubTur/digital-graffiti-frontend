@@ -63,6 +63,24 @@ class _NotificationListState extends State<NotificationList> {
     if (!notification.read) {
       try {
         await widget.notificationsDataSource.markAsRead(notification.id);
+        if (mounted) {
+          setState(() {
+            final index = _notifications.indexWhere(
+              (n) => n.id == notification.id,
+            );
+            if (index != -1) {
+              final old = _notifications[index];
+              _notifications[index] = NotificationResponse(
+                id: old.id,
+                title: old.title,
+                body: old.body,
+                type: old.type,
+                referenceId: old.referenceId,
+                read: true,
+              );
+            }
+          });
+        }
       } catch (e) {
         debugPrint('Failed to mark notification as read: $e');
       }
@@ -90,8 +108,11 @@ class _NotificationListState extends State<NotificationList> {
               pathParameters: {"nickname": relation.receiverNickname},
             );
           }
+          if (mounted) {
+            _loadNotifications();
+          }
         } else {
-          context.pushReplacement('/friends');
+          context.go('/friends');
         }
         break;
 
