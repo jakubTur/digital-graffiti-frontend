@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/friends/domain/entities/relation_status.dart';
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
@@ -80,7 +81,6 @@ class MapModel extends ChangeNotifier {
   }
 
   Set<String> _friendNicknames = {};
-  String? _loggedInNickname;
 
   PostAuthorFilter get authorFilter => _authorFilter;
   bool _filtersVisible = false;
@@ -96,7 +96,7 @@ class MapModel extends ChangeNotifier {
   /// all drawings made on the currently viewed post.
   List<Drawing>? _drawingsOnPostToView;
 
-  /// current username. used to check which drawings should be displayed as green.
+  /// current username. used to tell the user's own posts and drawings apart from others.
   /// TODO (if needed): change this to work on user ID instead.
   String? _currentUsername;
 
@@ -171,12 +171,18 @@ class MapModel extends ChangeNotifier {
           return _friendNicknames.contains(post.username);
 
         case PostAuthorFilter.strangers:
-          if (_loggedInNickname == null) return false;
+          if (_currentUsername == null) return false;
 
-          return post.username != _loggedInNickname &&
-              !_friendNicknames.contains(post.username);
+          return authorRelationOf(post.username) == AuthorRelation.other;
       }
     }).toList();
+  }
+
+  /// classifies the author of a post or drawing relative to the current user.
+  AuthorRelation authorRelationOf(String username) {
+    if (username == _currentUsername) return AuthorRelation.self;
+    if (_friendNicknames.contains(username)) return AuthorRelation.friend;
+    return AuthorRelation.other;
   }
 
   Post? get postToView => _postToView;
@@ -587,22 +593,17 @@ class MapModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFriendNicknames({
-    required Set<String> friendNicknames,
-    required String currentNickname,
-  }) {
-    _friendNicknames = friendNicknames;
-    _loggedInNickname = currentNickname;
-    notifyListeners();
-  }
-
   Future<void> loadFriends(RelationRepository relationRepository) async {
     final userId = await _authStorage.readId();
     final nickname = await _authStorage.readNickname();
 
-    if (userId == null || nickname == null) {
+    if (userId == null || nickname == null || _isDisposed) {
       return;
     }
+
+    // set before fetching, so own posts are recognized even if the fetch fails.
+    _currentUsername = nickname;
+    notifyListeners();
 
     try {
       final relations = await relationRepository.getRelations(
@@ -623,10 +624,8 @@ class MapModel extends ChangeNotifier {
 
       if (_isDisposed) return;
 
-      setFriendNicknames(
-        friendNicknames: friendNicknames,
-        currentNickname: nickname,
-      );
+      _friendNicknames = friendNicknames;
+      notifyListeners();
     } catch (e) {
       debugPrint('Failed to load friends: $e');
     }

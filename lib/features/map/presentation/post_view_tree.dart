@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/confirmation_dialog.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -43,11 +44,10 @@ class _PostViewTreeState extends State<PostViewTree> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<MapModel, (Post?, List<Drawing>?, String?)>(
-      selector: (_, map) =>
-          (map.postToView, map.drawingsOnPostToView, map.currentUsername),
+    return Selector<MapModel, (Post?, List<Drawing>?)>(
+      selector: (_, map) => (map.postToView, map.drawingsOnPostToView),
       builder: (context, data, _) {
-        final (post, drawings, currentUsername) = data;
+        final (post, drawings) = data;
         if (post == null) return const SizedBox.shrink();
         if (_nodesPostId != post.id) {
           _nodesPostId = post.id;
@@ -112,7 +112,6 @@ class _PostViewTreeState extends State<PostViewTree> {
                       map,
                       post,
                       drawings ?? const [],
-                      currentUsername,
                       aspectRatio.data!,
                     ),
                   )
@@ -130,7 +129,6 @@ class _PostViewTreeState extends State<PostViewTree> {
     MapModel map,
     Post post,
     List<Drawing> drawings,
-    String? currentUsername,
     double aspectRatio,
   ) {
     final children = <int, List<Drawing>>{};
@@ -199,12 +197,13 @@ class _PostViewTreeState extends State<PostViewTree> {
         final id = node.key!.value as int;
         final drawing = nodeDrawings[id]!;
         final layers = nodeLayers[id]!;
-        final isOwn = drawing.username == currentUsername;
+        final relation = map.authorRelationOf(drawing.username);
+        final isOwn = relation == AuthorRelation.self;
         return DrawingViewNode(
           drawing: drawing,
           layers: layers,
           aspectRatio: aspectRatio,
-          isOwn: isOwn,
+          authorRelation: relation,
           onDraw: drawing.active
               ? () async {
                   if (await widget._postCreationFlow.drawOn(context, drawing, layers)) {

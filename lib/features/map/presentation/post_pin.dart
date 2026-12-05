@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/user_avatar.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/map/presentation/state/author_avatar_cache.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -12,16 +13,41 @@ class PostPin extends StatelessWidget {
     super.key,
     required this.post,
     required this.onViewPost,
+    required this.authorRelation,
     this.isSelected = false,
+    this.isDimmed = false,
   });
 
   final Post post;
   final ValueChanged<Post> onViewPost;
+
+  /// decides the border color around the author's avatar.
+  final AuthorRelation authorRelation;
+
   final bool isSelected;
+
+  /// if true, the pin is faded and the avatar greyscaled (e.g. for read posts).
+  /// the border keeps its color so the author relation stays visible.
+  final bool isDimmed;
+
+  static const _greyscale = ColorFilter.matrix([
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    Widget avatar = UserAvatar(
+      imageUrl: context.watch<AuthorAvatarCache>().urlFor(post.username),
+      size: 40,
+    );
+    if (isDimmed) {
+      avatar = ColorFiltered(colorFilter: _greyscale, child: avatar);
+    }
+
+    final pin = IconButton(
       tooltip: 'View post',
       onPressed: () {
         try {
@@ -45,13 +71,12 @@ class PostPin extends StatelessWidget {
       icon: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
+          border: Border.all(color: authorRelation.color, width: 3),
         ),
-        child: UserAvatar(
-          imageUrl: context.watch<AuthorAvatarCache>().urlFor(post.username),
-          size: 40,
-        ),
+        child: avatar,
       ),
     );
+
+    return isDimmed ? Opacity(opacity: 0.5, child: pin) : pin;
   }
 }
