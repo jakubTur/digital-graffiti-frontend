@@ -156,12 +156,16 @@ class _ProfileUiState extends State<ProfileUi> {
         receiverNickname: userNickname,
         status: RelationStatus.accepted,
       );
-      await widget._relationRepository.updateRelation(request);
+      try {
+        await widget._relationRepository.updateRelation(request);
+      } catch (e) {
+        debugPrint('Error updating relation: $e');
+      }
       if (!mounted) return;
       setState(() {
         status = RelationStatus.accepted;
       });
-      _loadPostsAndLocation();
+      await _loadPostsAndLocation();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
