@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:frontend/features/drawing/domain/entities/canvas_text.dart';
 
 // export code from PaintModel isolated into its own class to keep the model clean.
 class CanvasExporter {
@@ -9,12 +10,17 @@ class CanvasExporter {
     required Size size,
     ui.Image? strokes,
     ui.Image? background,
+    Iterable<CanvasText> texts = const [],
   }) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
     for (final layer in [background, strokes].nonNulls) {
       canvas.drawImage(layer, Offset.zero, Paint());
+    }
+    // texts go on top of strokes, painted by the same code as on screen.
+    for (final text in texts) {
+      text.paint(canvas);
     }
 
     final image = await recorder.endRecording().toImage(

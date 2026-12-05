@@ -13,6 +13,8 @@ abstract final class PhosphorIconsRegular {
   static const _family = 'PhosphorRegular';
   static const _package = 'phosphor_flutter';
 
+  static const arrowClockwise =
+      IconData(0xe036, fontFamily: _family, fontPackage: _package);
   static const arrowCounterClockwise =
       IconData(0xe038, fontFamily: _family, fontPackage: _package);
   static const arrowLeft = IconData(
@@ -39,6 +41,14 @@ abstract final class PhosphorIconsRegular {
       IconData(0xe3d4, fontFamily: _family, fontPackage: _package);
   static const sprayBottle =
       IconData(0xe7e4, fontFamily: _family, fontPackage: _package);
+  static const textAlignCenter =
+      IconData(0xe480, fontFamily: _family, fontPackage: _package);
+  static const textAlignLeft =
+      IconData(0xe484, fontFamily: _family, fontPackage: _package);
+  static const textAlignRight =
+      IconData(0xe486, fontFamily: _family, fontPackage: _package);
+  static const textT =
+      IconData(0xe48a, fontFamily: _family, fontPackage: _package);
   static const trash =
       IconData(0xe4a6, fontFamily: _family, fontPackage: _package);
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/confirmation_dialog.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -43,11 +44,10 @@ class _PostViewTreeState extends State<PostViewTree> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<MapModel, (Post?, List<Drawing>?, String?)>(
-      selector: (_, map) =>
-          (map.postToView, map.drawingsOnPostToView, map.currentUsername),
+    return Selector<MapModel, (Post?, List<Drawing>?)>(
+      selector: (_, map) => (map.postToView, map.drawingsOnPostToView),
       builder: (context, data, _) {
-        final (post, drawings, currentUsername) = data;
+        final (post, drawings) = data;
         if (post == null) return const SizedBox.shrink();
         if (_nodesPostId != post.id) {
           _nodesPostId = post.id;
@@ -112,7 +112,6 @@ class _PostViewTreeState extends State<PostViewTree> {
                       map,
                       post,
                       drawings ?? const [],
-                      currentUsername,
                       aspectRatio.data!,
                     ),
                   )
@@ -130,7 +129,6 @@ class _PostViewTreeState extends State<PostViewTree> {
     MapModel map,
     Post post,
     List<Drawing> drawings,
-    String? currentUsername,
     double aspectRatio,
   ) {
     final children = <int, List<Drawing>>{};
@@ -154,12 +152,15 @@ class _PostViewTreeState extends State<PostViewTree> {
     final nodeDrawings = <int, Drawing>{};
     final nodeLayers = <int, List<ImageProvider>>{};
 
+    // layers by blocked/disabled users are skipped, both on their own node and on all descendants.
     void addSubtree(Drawing drawing, List<ImageProvider> parentLayers) {
       final imageUrl = drawing.imageUrl;
       nodeDrawings[drawing.id!] = drawing;
       nodeLayers[drawing.id!] = [
         ...parentLayers,
-        if (imageUrl != null && drawing.active)
+        if (imageUrl != null &&
+            drawing.active &&
+            map.hiddenReasonOf(drawing.username) == null)
           CachedNetworkImageProvider(imageUrl),
       ];
       for (final child in (children[drawing.id!] ?? const []).reversed) {
@@ -171,7 +172,8 @@ class _PostViewTreeState extends State<PostViewTree> {
     final postImageUrl = post.imageUrl;
     graph.addNode(_node(root.id!));
     addSubtree(root, [
-      if (postImageUrl != null) CachedNetworkImageProvider(postImageUrl),
+      if (postImageUrl != null && map.hiddenReasonOf(post.username) == null)
+        CachedNetworkImageProvider(postImageUrl),
     ]);
 
     final configuration = BuchheimWalkerConfiguration()
@@ -199,13 +201,17 @@ class _PostViewTreeState extends State<PostViewTree> {
         final id = node.key!.value as int;
         final drawing = nodeDrawings[id]!;
         final layers = nodeLayers[id]!;
-        final isOwn = drawing.username == currentUsername;
+        final relation = map.authorRelationOf(drawing.username);
+        final isOwn = relation == AuthorRelation.self;
+        final hiddenReason = map.hiddenReasonOf(drawing.username);
         return DrawingViewNode(
           drawing: drawing,
           layers: layers,
           aspectRatio: aspectRatio,
-          isOwn: isOwn,
-          onDraw: drawing.active
+          authorRelation: relation,
+          hiddenReason: hiddenReason,
+          // no drawing on top of content the user can't see.
+          onDraw: drawing.active && hiddenReason == null
               ? () async {
                   if (await widget._postCreationFlow.drawOn(context, drawing, layers)) {
                     map.requestPostView(post);

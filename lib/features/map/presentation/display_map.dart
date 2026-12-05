@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
+import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/map/presentation/post_pin.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -75,17 +77,13 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
     ValueChanged<Post> onViewPost,
     bool Function(Post) isPostRead,
     bool Function(Post) isPostSelected,
+    AuthorRelation Function(String) authorRelationOf,
+    HiddenReason? Function(String) hiddenReasonOf,
   ) {
     final markers = <Marker>[];
 
     for (final post in posts) {
       final isSelected = isPostSelected(post);
-      final isRead = isPostRead(post);
-      final pin = PostPin(
-        post: post,
-        onViewPost: onViewPost,
-        isSelected: isSelected,
-      );
 
       markers.add(
         Marker(
@@ -93,36 +91,14 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
           point: LatLng(post.latitude, post.longitude),
           width: 80,
           height: 80,
-          child: (isRead && !isSelected)
-              ? Opacity(
-                  opacity: 0.5,
-                  child: ColorFiltered(
-                    colorFilter: const ColorFilter.matrix([
-                      0.2126,
-                      0.7152,
-                      0.0722,
-                      0,
-                      0,
-                      0.2126,
-                      0.7152,
-                      0.0722,
-                      0,
-                      0,
-                      0.2126,
-                      0.7152,
-                      0.0722,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ]),
-                    child: pin,
-                  ),
-                )
-              : pin,
+          child: PostPin(
+            post: post,
+            onViewPost: onViewPost,
+            authorRelation: authorRelationOf(post.username),
+            isSelected: isSelected,
+            isDimmed: isPostRead(post) && !isSelected,
+            hideAvatar: hiddenReasonOf(post.username) != null,
+          ),
         ),
       );
     }
@@ -245,6 +221,8 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                     map.requestPostView,
                     map.isPostRead,
                     map.isPostSelected,
+                    map.authorRelationOf,
+                    map.hiddenReasonOf,
                   ),
                   maxClusterRadius: 60,
                   size: const Size(48, 48),
@@ -338,7 +316,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                   createMarkerFromData(
                     map.userLocation,
                     Icons.man,
-                    Colors.blue,
+                    AuthorRelation.self.color,
                   ),
                 ],
                 rotate: true,

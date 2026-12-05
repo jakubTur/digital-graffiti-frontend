@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/features/map/presentation/author_relation.dart';
+import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,7 +12,8 @@ class DrawingViewNode extends StatelessWidget {
     required this.drawing,
     required this.layers,
     required this.aspectRatio,
-    required this.isOwn,
+    required this.authorRelation,
+    this.hiddenReason,
     this.onDraw,
     required this.onImageTap,
     this.onDelete,
@@ -25,8 +28,11 @@ class DrawingViewNode extends StatelessWidget {
   /// aspect ratio. loaded from constructor so that this remains stateless.
   final double aspectRatio;
 
-  /// if true, set the border color differently so the user can distinguish their own drawings.
-  final bool isOwn;
+  /// decides the border color, so the user can tell own, friends' and others' drawings apart.
+  final AuthorRelation authorRelation;
+
+  /// if set, the author is blocked/disabled: a placeholder is shown instead of the canvas.
+  final HiddenReason? hiddenReason;
 
   /// callback for the draw (comment) button.
   final VoidCallback? onDraw;
@@ -47,7 +53,7 @@ class DrawingViewNode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isOwn ? Colors.green : Colors.white;
+    final color = authorRelation.color;
     return SizedBox(
       width: _imageWidth + 2 * _borderWidth,
       child: Column(
@@ -121,11 +127,12 @@ class DrawingViewNode extends StatelessWidget {
   }
 
   Widget _canvas() {
-    if (!drawing.active) {
-      return const Center(
+    final placeholder = !drawing.active ? 'deleted' : hiddenReason?.label;
+    if (placeholder != null) {
+      return Center(
         child: Text(
-          'deleted',
-          style: TextStyle(
+          placeholder,
+          style: const TextStyle(
             color: Colors.grey,
             fontStyle: FontStyle.italic,
             fontSize: textSize,

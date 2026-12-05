@@ -19,6 +19,13 @@ class GraffitiPainter extends CustomPainter {
     }
     paintModel.currentLine?.paint(canvas);
     canvas.restore();
+
+    // texts sit on top of all strokes (and outside the stroke layer, so the eraser can't touch them).
+    // the text being edited is shown in the editor overlay instead.
+    final editingId = paintModel.editingTextId;
+    for (final text in paintModel.texts) {
+      if (text.id != editingId) text.paint(canvas);
+    }
   }
 
   @override
