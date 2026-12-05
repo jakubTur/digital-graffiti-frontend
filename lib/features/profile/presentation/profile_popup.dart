@@ -81,16 +81,21 @@ class _ProfilePopupState extends State<ProfilePopup> {
         }
       } else {
         if (userNickname != null && _nickname != null) {
-          final RelationResponse relationResponse = await widget
-              .relationRepository
-              .getRelationByNicknames(userNickname, _nickname!);
+          final results = await Future.wait([
+            widget.relationRepository.getRelationByNicknames(
+              userNickname,
+              _nickname!,
+            ),
+            widget.userRepository.getUserByNickname(_nickname!),
+          ]);
+          final relationResponse = results[0] as RelationResponse;
+          final userResponse = results[1] as UserResponse;
+
           final RelationInitiator initiator =
               relationResponse.senderNickname == userNickname
               ? RelationInitiator.self
               : RelationInitiator.otherUser;
           final RelationStatus status = relationResponse.status;
-          final UserResponse userResponse = await widget.userRepository
-              .getUserByNickname(_nickname!);
           if (mounted) {
             setState(() {
               _bio = userResponse.bio;
