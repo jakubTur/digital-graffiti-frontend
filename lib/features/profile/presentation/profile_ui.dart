@@ -325,7 +325,9 @@ class _ProfileUiState extends State<ProfileUi> {
               Align(
                 alignment: Alignment.center,
                 child: Text(
-                  'This user has no bio',
+                  status == RelationStatus.self
+                      ? 'You have no bio'
+                      : 'This user has no bio',
                   style: const TextStyle(
                     fontSize: 20,
                     color: Colors.grey,
