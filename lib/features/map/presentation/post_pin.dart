@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/user_avatar.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
-import 'package:frontend/features/map/presentation/state/author_avatar_cache.dart';
+import 'package:frontend/features/map/presentation/state/author_cache.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +16,7 @@ class PostPin extends StatelessWidget {
     required this.authorRelation,
     this.isSelected = false,
     this.isDimmed = false,
+    this.hideAvatar = false,
   });
 
   final Post post;
@@ -30,6 +31,9 @@ class PostPin extends StatelessWidget {
   /// the border keeps its color so the author relation stays visible.
   final bool isDimmed;
 
+  /// if true, the default avatar is shown instead of the author's picture (author blocked or disabled).
+  final bool hideAvatar;
+
   static const _greyscale = ColorFilter.matrix([
     0.2126, 0.7152, 0.0722, 0, 0, //
     0.2126, 0.7152, 0.0722, 0, 0, //
@@ -39,8 +43,10 @@ class PostPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // always look the author up: that's also what finds out if they're disabled.
+    final imageUrl = context.watch<AuthorCache>().urlFor(post.username);
     Widget avatar = UserAvatar(
-      imageUrl: context.watch<AuthorAvatarCache>().urlFor(post.username),
+      imageUrl: hideAvatar ? null : imageUrl,
       size: 40,
     );
     if (isDimmed) {

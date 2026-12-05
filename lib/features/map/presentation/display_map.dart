@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
+import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/map/presentation/post_pin.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -77,6 +78,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
     bool Function(Post) isPostRead,
     bool Function(Post) isPostSelected,
     AuthorRelation Function(String) authorRelationOf,
+    HiddenReason? Function(String) hiddenReasonOf,
   ) {
     final markers = <Marker>[];
 
@@ -95,6 +97,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
             authorRelation: authorRelationOf(post.username),
             isSelected: isSelected,
             isDimmed: isPostRead(post) && !isSelected,
+            hideAvatar: hiddenReasonOf(post.username) != null,
           ),
         ),
       );
@@ -219,6 +222,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                     map.isPostRead,
                     map.isPostSelected,
                     map.authorRelationOf,
+                    map.hiddenReasonOf,
                   ),
                   maxClusterRadius: 60,
                   size: const Size(48, 48),

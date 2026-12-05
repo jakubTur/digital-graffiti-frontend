@@ -8,6 +8,8 @@ import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/friends/domain/entities/relation_status.dart';
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
+import 'package:frontend/features/map/presentation/hidden_reason.dart';
+import 'package:frontend/features/map/presentation/state/author_cache.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
@@ -26,7 +28,15 @@ enum PostAuthorFilter { all, friends, strangers }
 enum PostReadFilter { all, read, unread }
 
 class MapModel extends ChangeNotifier {
-  MapModel({required this._postsRepository, required this._authStorage});
+  MapModel({
+    required this._postsRepository,
+    required this._authStorage,
+    required this._relationRepository,
+    required this._authorCache,
+  }) {
+    // author info (e.g. disabled status) arrives asynchronously; rebuild pins and trees when it does.
+    _authorCache.addListener(notifyListeners);
+  }
 
   static const double postSearchRadius = 50;
 
@@ -37,6 +47,10 @@ class MapModel extends ChangeNotifier {
   final PostsRepository _postsRepository;
 
   final AuthStorage _authStorage;
+
+  final RelationRepository _relationRepository;
+
+  final AuthorCache _authorCache;
 
   final _mapController = MapController();
 
@@ -81,6 +95,9 @@ class MapModel extends ChangeNotifier {
   }
 
   Set<String> _friendNicknames = {};
+
+  /// users blocked by the current user. their images are hidden.
+  Set<String> _blockedNicknames = {};
 
   PostAuthorFilter get authorFilter => _authorFilter;
   bool _filtersVisible = false;
@@ -185,6 +202,14 @@ class MapModel extends ChangeNotifier {
     return AuthorRelation.other;
   }
 
+  /// returns why the author's images should be hidden, or null if they should be shown.
+  HiddenReason? hiddenReasonOf(String username) {
+    if (username == _currentUsername) return null;
+    if (_blockedNicknames.contains(username)) return HiddenReason.blocked;
+    if (_authorCache.isDisabled(username)) return HiddenReason.disabled;
+    return null;
+  }
+
   Post? get postToView => _postToView;
 
   List<Drawing>? get drawingsOnPostToView => _drawingsOnPostToView;
@@ -223,6 +248,15 @@ class MapModel extends ChangeNotifier {
       debugPrint('Failed to fetch drawings for post ${post.id}: $e');
       drawings = const [];
     }
+    // know every author's relation and status before building the tree,
+    // so blocked/disabled images never flash on screen.
+    await Future.wait([
+      loadRelations(),
+      _authorCache.preload({
+        post.username,
+        ...drawings.map((drawing) => drawing.username),
+      }),
+    ]);
     final username = await _authStorage.readNickname();
     _drawingsOnPostToView = drawings;
     _currentUsername = username;
@@ -571,6 +605,7 @@ class MapModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _authorCache.removeListener(notifyListeners);
     stopLocationUpdates();
     _postPollTimer?.cancel();
     _activeAnimationController?.dispose();
@@ -593,7 +628,8 @@ class MapModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadFriends(RelationRepository relationRepository) async {
+  /// loads friends (for border colors) and users blocked by the current user (for hiding their images).
+  Future<void> loadRelations() async {
     final userId = await _authStorage.readId();
     final nickname = await _authStorage.readNickname();
 
@@ -606,12 +642,12 @@ class MapModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final relations = await relationRepository.getRelations(
-        userId,
-        RelationStatus.accepted,
-      );
+      final [friendRelations, blockedRelations] = await Future.wait([
+        _relationRepository.getRelations(userId, RelationStatus.accepted),
+        _relationRepository.getRelations(userId, RelationStatus.blocked),
+      ]);
 
-      final friendNicknames = relations
+      final friendNicknames = friendRelations
           .map((relation) {
             if (relation.senderNickname == nickname) {
               return relation.receiverNickname;
@@ -622,9 +658,17 @@ class MapModel extends ChangeNotifier {
           .where((name) => name.isNotEmpty)
           .toSet();
 
+      // only blocks made by the current user hide content.
+      final blockedNicknames = blockedRelations
+          .where((relation) => relation.senderNickname == nickname)
+          .map((relation) => relation.receiverNickname)
+          .where((name) => name.isNotEmpty)
+          .toSet();
+
       if (_isDisposed) return;
 
       _friendNicknames = friendNicknames;
+      _blockedNicknames = blockedNicknames;
       notifyListeners();
     } catch (e) {
       debugPrint('Failed to load friends: $e');

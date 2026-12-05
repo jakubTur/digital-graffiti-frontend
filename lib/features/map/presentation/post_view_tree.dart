@@ -152,12 +152,15 @@ class _PostViewTreeState extends State<PostViewTree> {
     final nodeDrawings = <int, Drawing>{};
     final nodeLayers = <int, List<ImageProvider>>{};
 
+    // layers by blocked/disabled users are skipped, both on their own node and on all descendants.
     void addSubtree(Drawing drawing, List<ImageProvider> parentLayers) {
       final imageUrl = drawing.imageUrl;
       nodeDrawings[drawing.id!] = drawing;
       nodeLayers[drawing.id!] = [
         ...parentLayers,
-        if (imageUrl != null && drawing.active)
+        if (imageUrl != null &&
+            drawing.active &&
+            map.hiddenReasonOf(drawing.username) == null)
           CachedNetworkImageProvider(imageUrl),
       ];
       for (final child in (children[drawing.id!] ?? const []).reversed) {
@@ -169,7 +172,8 @@ class _PostViewTreeState extends State<PostViewTree> {
     final postImageUrl = post.imageUrl;
     graph.addNode(_node(root.id!));
     addSubtree(root, [
-      if (postImageUrl != null) CachedNetworkImageProvider(postImageUrl),
+      if (postImageUrl != null && map.hiddenReasonOf(post.username) == null)
+        CachedNetworkImageProvider(postImageUrl),
     ]);
 
     final configuration = BuchheimWalkerConfiguration()
@@ -199,12 +203,15 @@ class _PostViewTreeState extends State<PostViewTree> {
         final layers = nodeLayers[id]!;
         final relation = map.authorRelationOf(drawing.username);
         final isOwn = relation == AuthorRelation.self;
+        final hiddenReason = map.hiddenReasonOf(drawing.username);
         return DrawingViewNode(
           drawing: drawing,
           layers: layers,
           aspectRatio: aspectRatio,
           authorRelation: relation,
-          onDraw: drawing.active
+          hiddenReason: hiddenReason,
+          // no drawing on top of content the user can't see.
+          onDraw: drawing.active && hiddenReason == null
               ? () async {
                   if (await widget._postCreationFlow.drawOn(context, drawing, layers)) {
                     map.requestPostView(post);

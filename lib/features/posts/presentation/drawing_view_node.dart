@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
+import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +13,7 @@ class DrawingViewNode extends StatelessWidget {
     required this.layers,
     required this.aspectRatio,
     required this.authorRelation,
+    this.hiddenReason,
     this.onDraw,
     required this.onImageTap,
     this.onDelete,
@@ -28,6 +30,9 @@ class DrawingViewNode extends StatelessWidget {
 
   /// decides the border color, so the user can tell own, friends' and others' drawings apart.
   final AuthorRelation authorRelation;
+
+  /// if set, the author is blocked/disabled: a placeholder is shown instead of the canvas.
+  final HiddenReason? hiddenReason;
 
   /// callback for the draw (comment) button.
   final VoidCallback? onDraw;
@@ -122,11 +127,12 @@ class DrawingViewNode extends StatelessWidget {
   }
 
   Widget _canvas() {
-    if (!drawing.active) {
-      return const Center(
+    final placeholder = !drawing.active ? 'deleted' : hiddenReason?.label;
+    if (placeholder != null) {
+      return Center(
         child: Text(
-          'deleted',
-          style: TextStyle(
+          placeholder,
+          style: const TextStyle(
             color: Colors.grey,
             fontStyle: FontStyle.italic,
             fontSize: textSize,
