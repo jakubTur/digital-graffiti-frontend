@@ -34,6 +34,7 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
   final _formKey = GlobalKey<FormState>();
 
   String? _passwordError;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -43,9 +44,10 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
   }
 
   Future<void> _onPressed() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
     setState(() {
       _passwordError = null;
+      _isLoading = true;
     });
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -68,8 +70,10 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
       if (!mounted) return;
       context.go('/account-deleted');
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _passwordError = "Incorrect password";
+        _isLoading = false;
       });
     }
   }
@@ -133,6 +137,7 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
 
                         CustomButton(
                           text: 'Delete account',
+                          isLoading: _isLoading,
                           onPressed: _onPressed,
                           backgroundColor: Colors.red,
                         ),

@@ -5,6 +5,7 @@ class CustomButton extends StatelessWidget {
     super.key,
     required this.text,
     required this.onPressed,
+    this.isLoading = false,
     this.backgroundColor = const Color(0xFF6750A4),
     this.textColor = Colors.white,
     this.height = 54.0,
@@ -16,6 +17,7 @@ class CustomButton extends StatelessWidget {
 
   final String text;
   final VoidCallback? onPressed;
+  final bool isLoading;
   final Color backgroundColor;
   final Color textColor;
   final double height;
@@ -32,16 +34,37 @@ class CustomButton extends StatelessWidget {
         fixedSize: width != null ? Size(width!, height) : null,
         padding: padding,
         backgroundColor: backgroundColor,
+        disabledBackgroundColor: isLoading
+            ? backgroundColor.withValues(alpha: 0.6)
+            : null,
+        disabledForegroundColor: isLoading ? textColor : null,
       ),
-      onPressed: onPressed,
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: fontSize,
-          color: textColor,
-          fontWeight: fontWeight,
-        ),
+      onPressed: isLoading ? null : onPressed,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(
+            opacity: isLoading ? 0.0 : 1.0,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: fontSize,
+                color: textColor,
+                fontWeight: fontWeight,
+              ),
+            ),
+          ),
+          if (isLoading)
+            SizedBox(
+              width: fontSize * 1.3,
+              height: fontSize * 1.3,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                valueColor: AlwaysStoppedAnimation<Color>(textColor),
+              ),
+            ),
+        ],
       ),
     );
   }

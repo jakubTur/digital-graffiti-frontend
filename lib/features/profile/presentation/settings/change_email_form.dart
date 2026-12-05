@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/core/widgets/custom_text_field.dart';
 import 'package:frontend/core/widgets/form_secondary_text.dart';
 import 'package:frontend/core/widgets/screen_header.dart';
+import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/auth/data/models/user_response.dart';
 import 'package:frontend/features/auth/data/models/user_update_request.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +32,7 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
   final _formKey = GlobalKey<FormState>();
 
   String? _emailError;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -42,10 +43,11 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
   }
 
   void _onPressed() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     setState(() {
       _emailError = null;
+      _isLoading = true;
     });
 
     try {
@@ -77,13 +79,13 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
 
       widget._authStorage.clear();
 
-      if (context.mounted) {
-        context.go('/email-changed');
-      }
+      if (!context.mounted) return;
+      context.go('/email-changed');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _emailError = 'Incorrect current email';
+        _isLoading = false;
       });
     }
   }
@@ -165,6 +167,7 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
                     ),
                     CustomButton(
                       text: 'Change email',
+                      isLoading: _isLoading,
                       onPressed: _onPressed,
                       backgroundColor: Colors.red,
                     ),

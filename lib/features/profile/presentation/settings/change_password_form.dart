@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/core/widgets/form_main_text.dart';
+import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/auth/data/models/credential_request.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +39,7 @@ class _ChangePasswordFormState extends State<ChangePasswordForm> {
   final _formKey = GlobalKey<FormState>();
 
   String? _passwordError;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -49,10 +50,11 @@ class _ChangePasswordFormState extends State<ChangePasswordForm> {
   }
 
   void _onPressed() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     setState(() {
       _passwordError = null;
+      _isLoading = true;
     });
 
     try {
@@ -71,14 +73,14 @@ class _ChangePasswordFormState extends State<ChangePasswordForm> {
       );
       await widget._userRepository.updatePassword(id, request);
       widget._authStorage.clear();
-      if (context.mounted) {
-        context.go('/password-changed');
-      }
+      if (!context.mounted) return;
+      context.go('/password-changed');
     } catch (e) {
       debugPrint(e.toString());
       if (!mounted) return;
       setState(() {
         _passwordError = 'Incorrect current password';
+        _isLoading = false;
       });
     }
   }
@@ -168,6 +170,7 @@ class _ChangePasswordFormState extends State<ChangePasswordForm> {
                     ),
                     CustomButton(
                       text: 'Change password',
+                      isLoading: _isLoading,
                       onPressed: _onPressed,
                       backgroundColor: Colors.red,
                     ),

@@ -316,9 +316,10 @@ class _EditProfileUiState extends State<EditProfileUi> {
               maxLines: 5,
             ),
             CustomButton(
-              text: _isSaving ? 'Saving...' : 'Save changes',
+              text: 'Save changes',
+              isLoading: _isSaving,
               backgroundColor: Colors.green,
-              onPressed: _isSaving ? null : _handleSave,
+              onPressed: _handleSave,
             ),
           ],
         ),
