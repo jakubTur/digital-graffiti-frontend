@@ -4,9 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:frontend/features/drawing/domain/entities/canvas_action.dart';
 import 'package:frontend/features/drawing/domain/entities/canvas_text.dart';
-import 'package:frontend/features/drawing/presentation/state/brush_settings.dart';
-import 'package:frontend/features/drawing/presentation/canvas_exporter.dart';
 import 'package:frontend/features/drawing/domain/entities/drawn_line.dart';
+import 'package:frontend/features/drawing/presentation/canvas_exporter.dart';
+import 'package:frontend/features/drawing/presentation/state/brush_settings.dart';
 import 'package:frontend/features/drawing/presentation/stroke_raster_cache.dart';
 
 // main class for managing canvas state and making it accessible to child widgets.
@@ -286,13 +286,11 @@ class PaintModel extends ChangeNotifier {
     if (!canUndo) return;
     final action = _history.removeLast();
     _redoStack.add(action);
-    switch (action) {
-      // strokes are only ever added on top, so the undone stroke is always the last one.
-      case StrokeAction():
-        _lines.removeLast();
-        _cache.rebuild(_lines, _canvasSize);
-      case TextAction(:final id, :final before):
-        _setText(id, before);
+    if (action is StrokeAction) {
+      _lines.removeLast();
+      _cache.rebuild(_lines, _canvasSize);
+    } else if (action is TextAction) {
+      _setText(action.id, action.before);
     }
     _dropMissingSelection();
     _notifyAll();
@@ -303,12 +301,11 @@ class PaintModel extends ChangeNotifier {
     if (!canRedo) return;
     final action = _redoStack.removeLast();
     _history.add(action);
-    switch (action) {
-      case StrokeAction(:final line):
-        _lines.add(line);
-        _cache.add(line, _canvasSize);
-      case TextAction(:final id, :final after):
-        _setText(id, after);
+    if (action is StrokeAction) {
+      _lines.add(action.line);
+      _cache.add(action.line, _canvasSize);
+    } else if (action is TextAction) {
+      _setText(action.id, action.after);
     }
     _dropMissingSelection();
     _notifyAll();

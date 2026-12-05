@@ -96,8 +96,11 @@ class MapModel extends ChangeNotifier {
 
   Set<String> _friendNicknames = {};
 
-  /// users blocked by the current user. their images are hidden.
+  /// users blocked by the current user or who blocked the current user. their images are hidden.
   Set<String> _blockedNicknames = {};
+
+  int _relationsVersion = 0;
+  int get relationsVersion => _relationsVersion;
 
   PostAuthorFilter get authorFilter => _authorFilter;
   bool _filtersVisible = false;
@@ -370,6 +373,14 @@ class MapModel extends ChangeNotifier {
     _postToView = null;
     _drawingsOnPostToView = null;
     notifyListeners();
+  }
+
+  /// Reloads relations and re-fetches drawings for the currently viewed post (if any).
+  Future<void> reloadCurrentPostOrRelations() async {
+    await loadRelations();
+    if (_postToView != null) {
+      requestPostView(_postToView!);
+    }
   }
 
   Future<void> deleteDrawing(Drawing drawing) async {
@@ -661,10 +672,15 @@ class MapModel extends ChangeNotifier {
           .where((name) => name.isNotEmpty)
           .toSet();
 
-      // only blocks made by the current user hide content.
+      // blocks involving the current user hide content.
       final blockedNicknames = blockedRelations
-          .where((relation) => relation.senderNickname == nickname)
-          .map((relation) => relation.receiverNickname)
+          .map((relation) {
+            if (relation.senderNickname == nickname) {
+              return relation.receiverNickname;
+            }
+
+            return relation.senderNickname;
+          })
           .where((name) => name.isNotEmpty)
           .toSet();
 
@@ -672,6 +688,7 @@ class MapModel extends ChangeNotifier {
 
       _friendNicknames = friendNicknames;
       _blockedNicknames = blockedNicknames;
+      _relationsVersion++;
       notifyListeners();
     } catch (e) {
       debugPrint('Failed to load friends: $e');

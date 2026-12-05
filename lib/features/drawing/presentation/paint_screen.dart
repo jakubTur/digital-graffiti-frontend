@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/confirmation_dialog.dart';
-import 'package:frontend/features/drawing/presentation/state/brush_settings.dart';
-import 'package:frontend/features/drawing/presentation/canvas_exporter.dart';
-import 'package:frontend/features/drawing/presentation/state/paint_model.dart';
 import 'package:frontend/features/drawing/presentation/canvas_background_image.dart';
+import 'package:frontend/features/drawing/presentation/canvas_exporter.dart';
 import 'package:frontend/features/drawing/presentation/paint_canvas.dart';
 import 'package:frontend/features/drawing/presentation/paint_gesture_surface.dart';
 import 'package:frontend/features/drawing/presentation/paint_ui.dart';
+import 'package:frontend/features/drawing/presentation/state/brush_settings.dart';
+import 'package:frontend/features/drawing/presentation/state/paint_model.dart';
 import 'package:frontend/features/drawing/presentation/text_edit_overlay.dart';
 import 'package:provider/provider.dart';
 
@@ -121,7 +121,12 @@ class PaintScreen extends StatelessWidget {
                         canClear: model.canClear,
                         onUndo: model.undo,
                         onRedo: model.redo,
-                        onClear: model.clear,
+                        onClear: () async {
+                          if (await ConfirmationDialog.showStartOver(context) &&
+                              context.mounted) {
+                            paintModel.clear();
+                          }
+                        },
                         isExporting: model.isExporting,
                         onDone: () =>
                             _exportImage(context, paintModel, onImageCreated),

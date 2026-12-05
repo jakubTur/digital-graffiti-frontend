@@ -128,6 +128,13 @@ class _ProfileUiState extends State<ProfileUi> {
     return await const AuthStorage(FlutterSecureStorage()).readNickname();
   }
 
+  void _notifyRelationChanged() {
+    if (!mounted) return;
+    try {
+      context.read<MapModel>().reloadCurrentPostOrRelations();
+    } catch (_) {}
+  }
+
   Future<void> _removeFriend() async {
     final userNickname = await _getUserNickname();
     if (userNickname == null || _isActionLoading) return;
@@ -141,6 +148,7 @@ class _ProfileUiState extends State<ProfileUi> {
       setState(() {
         status = RelationStatus.none;
       });
+      _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
@@ -166,6 +174,7 @@ class _ProfileUiState extends State<ProfileUi> {
         status = RelationStatus.accepted;
       });
       await _loadPostsAndLocation();
+      _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
@@ -192,6 +201,7 @@ class _ProfileUiState extends State<ProfileUi> {
       } else {
         await widget._relationRepository.updateRelation(request);
       }
+      _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
@@ -212,6 +222,7 @@ class _ProfileUiState extends State<ProfileUi> {
       setState(() {
         status = RelationStatus.declined;
       });
+      _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
@@ -236,6 +247,7 @@ class _ProfileUiState extends State<ProfileUi> {
     } else {
       await widget._relationRepository.updateRelation(request);
     }
+    _notifyRelationChanged();
   }
 
   void _reportUser() {
@@ -250,6 +262,7 @@ class _ProfileUiState extends State<ProfileUi> {
     });
     try {
       await widget._relationRepository.unblockUser(widget._nickname);
+      _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }
