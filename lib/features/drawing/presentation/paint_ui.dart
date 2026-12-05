@@ -5,6 +5,7 @@ import 'package:frontend/features/drawing/domain/entities/brushes/brush.dart';
 import 'package:frontend/features/drawing/presentation/brush_picker.dart';
 import 'package:frontend/features/drawing/presentation/brush_width_slider.dart';
 import 'package:frontend/features/drawing/presentation/color_palette.dart';
+import 'package:frontend/features/drawing/presentation/text_align_picker.dart';
 import 'package:frontend/features/drawing/presentation/tool_drawer.dart';
 
 enum _Menu { brush, color, width }
@@ -30,6 +31,13 @@ class PaintUi extends StatefulWidget {
   final ValueChanged<Color> onColorChanged;
   final ValueChanged<double> onWidthChanged;
 
+  // text tool. while a text is selected, [color] / [onColorChanged] refer to that text.
+  final bool isTextSelected;
+  final TextAlign textAlign;
+  final ValueChanged<TextAlign> onTextAlignChanged;
+  final VoidCallback onAddText;
+  final VoidCallback onDeselectText;
+
   const PaintUi({
     super.key,
     required this.canUndo,
@@ -48,6 +56,11 @@ class PaintUi extends StatefulWidget {
     required this.onErasingChanged,
     required this.onColorChanged,
     required this.onWidthChanged,
+    required this.isTextSelected,
+    required this.textAlign,
+    required this.onTextAlignChanged,
+    required this.onAddText,
+    required this.onDeselectText,
   });
 
   @override
@@ -65,6 +78,12 @@ class _PaintUiState extends State<PaintUi> {
 
   void _toggle(_Menu menu) =>
       setState(() => _openMenu = _openMenu == menu ? null : menu);
+
+  // drawing tools (brush, eraser, width) mean the user wants to draw: drop the text selection first.
+  VoidCallback _drawingTool(VoidCallback action) => () {
+    if (widget.isTextSelected) widget.onDeselectText();
+    action();
+  };
 
   void _close() => setState(() => _openMenu = null);
 
@@ -93,6 +112,11 @@ class _PaintUiState extends State<PaintUi> {
       width: widget.width,
       onChanged: widget.onWidthChanged,
       onChangeEnd: (_) => _close(),
+    ),
+    // an open menu (e.g. color) temporarily replaces the text options.
+    null when widget.isTextSelected => TextAlignPicker(
+      selectedAlign: widget.textAlign,
+      onAlignSelected: widget.onTextAlignChanged,
     ),
     null => null,
   };
@@ -205,23 +229,37 @@ class _PaintUiState extends State<PaintUi> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _buildMenuButton(_Menu.brush, 'Brush', Icon(widget.brush.icon)),
+            _buildMenuButton(
+              _Menu.brush,
+              'Brush',
+              Icon(widget.brush.icon),
+              deselectsText: true,
+            ),
             IconButton(
               tooltip: 'Eraser',
               icon: const Icon(PhosphorIconsRegular.eraser),
               isSelected: widget.isErasing,
-              onPressed: () => widget.onErasingChanged(!widget.isErasing),
+              onPressed: _drawingTool(
+                () => widget.onErasingChanged(!widget.isErasing),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Text',
+              icon: const Icon(PhosphorIconsRegular.textT),
+              isSelected: widget.isTextSelected,
+              onPressed: widget.onAddText,
             ),
             _buildMenuButton(
               _Menu.color,
               'Color',
               _Dot(color: widget.color, diameter: _iconSize),
-              enabled: !widget.isErasing,
+              enabled: !widget.isErasing || widget.isTextSelected,
             ),
             _buildMenuButton(
               _Menu.width,
               'Width',
               _Dot(color: Colors.white, diameter: _widthDotDiameter),
+              deselectsText: true,
             ),
           ],
         ),
@@ -244,6 +282,7 @@ class _PaintUiState extends State<PaintUi> {
     String tooltip,
     Widget icon, {
     bool enabled = true,
+    bool deselectsText = false,
   }) => IconButton(
     tooltip: tooltip,
     icon: SizedBox.square(
@@ -253,7 +292,11 @@ class _PaintUiState extends State<PaintUi> {
       ),
     ),
     isSelected: _openMenu == menu,
-    onPressed: enabled ? () => _toggle(menu) : null,
+    onPressed: !enabled
+        ? null
+        : deselectsText
+        ? _drawingTool(() => _toggle(menu))
+        : () => _toggle(menu),
   );
 }
 
