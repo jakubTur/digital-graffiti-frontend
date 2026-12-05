@@ -25,6 +25,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   late final Animation<double> _fadeAnimation;
 
   bool _wasFetching = false;
+  Offset? _lastFocalPoint;
 
   @override
   void initState() {
@@ -67,7 +68,9 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
       point: location,
       width: 80,
       height: 80,
-      child: Icon(icon, color: color, size: 24, semanticLabel: 'Marker'),
+      child: IgnorePointer(
+        child: Icon(icon, color: color, size: 24, semanticLabel: 'Marker'),
+      ),
     );
   }
 
@@ -157,16 +160,36 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onScaleUpdate: (details) {
+          onScaleStart: (details) {
             if (details.pointerCount == 1) {
-              final delta = details.focalPointDelta.dx;
-
-              if (delta != 0) {
-                final controller = mapModel.mapController;
-
-                controller.rotate(controller.camera.rotation - delta * 0.5);
-              }
+              _lastFocalPoint = details.focalPoint;
+            } else {
+              _lastFocalPoint = null;
             }
+          },
+          onScaleUpdate: (details) {
+            if (details.pointerCount == 1 && _lastFocalPoint != null) {
+              final center = Offset(size.width / 2, size.height / 2);
+              final prevAngle = math.atan2(
+                _lastFocalPoint!.dy - center.dy,
+                _lastFocalPoint!.dx - center.dx,
+              );
+              final currentAngle = math.atan2(
+                details.focalPoint.dy - center.dy,
+                details.focalPoint.dx - center.dx,
+              );
+              var deltaAngle = currentAngle - prevAngle;
+              if (deltaAngle > math.pi) deltaAngle -= 2 * math.pi;
+              if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
+
+              final deltaDegrees = deltaAngle * (180.0 / math.pi);
+              final controller = mapModel.mapController;
+              controller.rotate(controller.camera.rotation + deltaDegrees);
+            }
+            _lastFocalPoint = details.focalPoint;
+          },
+          onScaleEnd: (_) {
+            _lastFocalPoint = null;
           },
           child: FlutterMap(
             mapController: mapModel.mapController,
