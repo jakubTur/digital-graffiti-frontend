@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'custom_button.dart';
+
 class ConfirmationDialog extends StatelessWidget {
   const ConfirmationDialog({
     super.key,
@@ -37,22 +39,56 @@ class ConfirmationDialog extends StatelessWidget {
     return result ?? false;
   }
 
+  /// shared prompt for leaving a screen with unsaved changes (e.g. edit profile, drawing).
+  static Future<bool> showDiscardChanges(BuildContext context) => show(
+    context: context,
+    title: 'Discard changes?',
+    content: 'You have unsaved changes. Are you sure you want to discard them?',
+    confirmText: 'Discard',
+    isDestructive: true,
+  );
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(title),
-      content: Text(content),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(cancelText),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.bold,
+          color: Colors.black,
+          fontFamily: 'Inter',
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: isDestructive
-              ? TextButton.styleFrom(foregroundColor: Colors.red)
-              : null,
-          child: Text(confirmText),
+      ),
+      content: Text(
+        content,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16, color: Colors.black87),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      actions: [
+        Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: CustomButton(
+                text: cancelText,
+                onPressed: () => Navigator.of(context).pop(false),
+                backgroundColor: Colors.deepPurple,
+              ),
+            ),
+            Expanded(
+              child: CustomButton(
+                text: confirmText,
+                onPressed: () => Navigator.of(context).pop(true),
+                backgroundColor: isDestructive ? Colors.red : Colors.deepPurple,
+              ),
+            ),
+          ],
         ),
       ],
     );

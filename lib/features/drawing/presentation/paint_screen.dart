@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:frontend/core/widgets/confirmation_dialog.dart';
 import 'package:frontend/features/drawing/presentation/state/brush_settings.dart';
 import 'package:frontend/features/drawing/presentation/canvas_exporter.dart';
 import 'package:frontend/features/drawing/presentation/state/paint_model.dart';
@@ -13,7 +14,6 @@ import 'package:provider/provider.dart';
 // main class for the paint screen.
 // wires together all the other paint-related widgets with the model that manages their state.
 class PaintScreen extends StatelessWidget {
-
   final List<ImageProvider> backgroundLayers;
   final bool exportWithBackground;
 
@@ -44,46 +44,61 @@ class PaintScreen extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final paintModel = context.read<PaintModel>();
-          return Scaffold(
-            body: Stack(
-              children: [
-                Selector<PaintModel, Size>(
-                  selector: (_, model) => model.canvasSize,
-                  builder: (context, canvasSize, _) => PaintGestureSurface(
-                    sceneSize: canvasSize,
-                    onStrokeStart: paintModel.beginStroke,
-                    onStrokeUpdate: paintModel.extendStroke,
-                    onStrokeEnd: paintModel.finishStroke,
-                    onStrokeCancel: paintModel.cancelStroke,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CanvasBackgroundImage(paintModel: paintModel),
-                        PaintCanvas(paintModel: paintModel, size: canvasSize),
-                      ],
+          return Selector<PaintModel, bool>(
+            selector: (_, model) => model.hasStrokes,
+            builder: (context, hasStrokes, scaffold) => PopScope(
+              // ask before throwing away a drawing; "Done" pops directly and skips this.
+              canPop: !hasStrokes,
+              onPopInvokedWithResult: (didPop, _) async {
+                if (didPop) return;
+                if (await ConfirmationDialog.showDiscardChanges(context) &&
+                    context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+              child: scaffold!,
+            ),
+            child: Scaffold(
+              body: Stack(
+                children: [
+                  Selector<PaintModel, Size>(
+                    selector: (_, model) => model.canvasSize,
+                    builder: (context, canvasSize, _) => PaintGestureSurface(
+                      sceneSize: canvasSize,
+                      onStrokeStart: paintModel.beginStroke,
+                      onStrokeUpdate: paintModel.extendStroke,
+                      onStrokeEnd: paintModel.finishStroke,
+                      onStrokeCancel: paintModel.cancelStroke,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CanvasBackgroundImage(paintModel: paintModel),
+                          PaintCanvas(paintModel: paintModel, size: canvasSize),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Consumer2<PaintModel, BrushSettings>(
-                  builder: (context, model, settings, _) => PaintUi(
-                    canUndo: model.canUndo,
-                    hasStrokes: model.hasStrokes,
-                    onUndo: model.undo,
-                    onClear: model.clear,
-                    isExporting: model.isExporting,
-                    onDone: () =>
-                        _exportImage(context, paintModel, onImageCreated),
-                    brush: settings.brush,
-                    isErasing: settings.isErasing,
-                    color: settings.color,
-                    width: settings.width,
-                    onBrushChanged: settings.setBrush,
-                    onErasingChanged: settings.setErasing,
-                    onColorChanged: settings.setColor,
-                    onWidthChanged: settings.setWidth,
+                  Consumer2<PaintModel, BrushSettings>(
+                    builder: (context, model, settings, _) => PaintUi(
+                      canUndo: model.canUndo,
+                      hasStrokes: model.hasStrokes,
+                      onUndo: model.undo,
+                      onClear: model.clear,
+                      isExporting: model.isExporting,
+                      onDone: () =>
+                          _exportImage(context, paintModel, onImageCreated),
+                      brush: settings.brush,
+                      isErasing: settings.isErasing,
+                      color: settings.color,
+                      width: settings.width,
+                      onBrushChanged: settings.setBrush,
+                      onErasingChanged: settings.setErasing,
+                      onColorChanged: settings.setColor,
+                      onWidthChanged: settings.setWidth,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },

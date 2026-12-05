@@ -83,14 +83,7 @@ class _EditProfileUiState extends State<EditProfileUi> {
   Future<bool> _confirmDiscardChanges() async {
     if (!_hasUnsavedChanges) return true;
 
-    return ConfirmationDialog.show(
-      context: context,
-      title: 'Discard changes?',
-      content:
-          'You have unsaved changes. Are you sure you want to discard them?',
-      confirmText: 'Discard',
-      isDestructive: true,
-    );
+    return ConfirmationDialog.showDiscardChanges(context);
   }
 
   void _handleBackNavigation() async {

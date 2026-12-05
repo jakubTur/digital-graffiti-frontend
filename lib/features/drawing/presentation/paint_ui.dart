@@ -6,7 +6,6 @@ import 'package:frontend/features/drawing/presentation/brush_picker.dart';
 import 'package:frontend/features/drawing/presentation/brush_width_slider.dart';
 import 'package:frontend/features/drawing/presentation/color_palette.dart';
 import 'package:frontend/features/drawing/presentation/tool_drawer.dart';
-import 'package:go_router/go_router.dart';
 
 enum _Menu { brush, color, width }
 
@@ -112,11 +111,8 @@ class _PaintUiState extends State<PaintUi> {
                 PhosphorIconsRegular.arrowLeft,
                 color: Colors.black,
               ),
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                }
-              },
+              // maybePop goes through PaintScreen's PopScope (unsaved drawing prompt).
+              onPressed: () => Navigator.maybePop(context),
             ),
           ),
         ),
