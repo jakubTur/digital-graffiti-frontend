@@ -32,14 +32,16 @@ class _LoginUiState extends State<LoginUi> {
   String? _credentialsError;
   bool _passwordHidden = true;
   bool _rememberUser = false;
+  bool _isLoading = false;
 
   Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     FocusScope.of(context).unfocus();
 
     setState(() {
       _credentialsError = null;
+      _isLoading = true;
     });
 
     try {
@@ -65,6 +67,7 @@ class _LoginUiState extends State<LoginUi> {
       if (!mounted) return;
       setState(() {
         _credentialsError = 'Email or password is incorrect';
+        _isLoading = false;
       });
     }
   }
@@ -203,6 +206,7 @@ class _LoginUiState extends State<LoginUi> {
                             width: 214,
                             height: 70,
                             fontSize: 18,
+                            isLoading: _isLoading,
                             onPressed: _handleLogin,
                           ),
                         ),

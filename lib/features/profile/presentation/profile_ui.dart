@@ -62,6 +62,7 @@ class _ProfileUiState extends State<ProfileUi> {
 
   List<Post>? _posts;
   bool _isLoadingPosts = false;
+  bool _isActionLoading = false;
   Position? _userPosition;
   String? _postsError;
 
@@ -129,67 +130,87 @@ class _ProfileUiState extends State<ProfileUi> {
 
   Future<void> _removeFriend() async {
     final userNickname = await _getUserNickname();
-    if (userNickname == null) return;
-    await widget._relationRepository.deleteRelation(
-      userNickname,
-      widget._nickname,
-    );
-    if (!mounted) return;
-    setState(() {
-      status = RelationStatus.none;
-    });
+    if (userNickname == null || _isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      await widget._relationRepository.deleteRelation(
+        userNickname,
+        widget._nickname,
+      );
+      if (!mounted) return;
+      setState(() {
+        status = RelationStatus.none;
+      });
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
   }
 
   Future<void> _acceptFriendRequest() async {
     final userNickname = await _getUserNickname();
-    if (userNickname == null) return;
-    RelationNicknameRequest request = RelationNicknameRequest(
-      senderNickname: widget._nickname,
-      receiverNickname: userNickname,
-      status: RelationStatus.accepted,
-    );
-    await widget._relationRepository.updateRelation(request);
-    if (!mounted) return;
-    setState(() {
-      status = RelationStatus.accepted;
-    });
-    _loadPostsAndLocation();
+    if (userNickname == null || _isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      RelationNicknameRequest request = RelationNicknameRequest(
+        senderNickname: widget._nickname,
+        receiverNickname: userNickname,
+        status: RelationStatus.accepted,
+      );
+      await widget._relationRepository.updateRelation(request);
+      if (!mounted) return;
+      setState(() {
+        status = RelationStatus.accepted;
+      });
+      _loadPostsAndLocation();
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
   }
 
   Future<void> _sendFriendRequest() async {
     final userNickname = await _getUserNickname();
-    if (userNickname == null) return;
-    setState(() {
-      status = RelationStatus.pending;
-      initiator = RelationInitiator.self;
-    });
-    RelationNicknameRequest request = RelationNicknameRequest(
-      senderNickname: userNickname,
-      receiverNickname: widget._nickname,
-      status: RelationStatus.pending,
-    );
-    RelationResponse currentRelation = await widget._relationRepository
-        .getRelationByNicknames(userNickname, widget._nickname);
-    if (currentRelation.status == RelationStatus.none) {
-      await widget._relationRepository.createRelationByNicknames(request);
-    } else {
-      await widget._relationRepository.updateRelation(request);
+    if (userNickname == null || _isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      setState(() {
+        status = RelationStatus.pending;
+        initiator = RelationInitiator.self;
+      });
+      RelationNicknameRequest request = RelationNicknameRequest(
+        senderNickname: userNickname,
+        receiverNickname: widget._nickname,
+        status: RelationStatus.pending,
+      );
+      RelationResponse currentRelation = await widget._relationRepository
+          .getRelationByNicknames(userNickname, widget._nickname);
+      if (currentRelation.status == RelationStatus.none) {
+        await widget._relationRepository.createRelationByNicknames(request);
+      } else {
+        await widget._relationRepository.updateRelation(request);
+      }
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
     }
   }
 
   Future<void> _declineFriendRequest() async {
     final userNickname = await _getUserNickname();
-    if (userNickname == null) return;
-    RelationNicknameRequest request = RelationNicknameRequest(
-      senderNickname: widget._nickname,
-      receiverNickname: userNickname,
-      status: RelationStatus.declined,
-    );
-    await widget._relationRepository.updateRelation(request);
-    if (!mounted) return;
-    setState(() {
-      status = RelationStatus.declined;
-    });
+    if (userNickname == null || _isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      RelationNicknameRequest request = RelationNicknameRequest(
+        senderNickname: widget._nickname,
+        receiverNickname: userNickname,
+        status: RelationStatus.declined,
+      );
+      await widget._relationRepository.updateRelation(request);
+      if (!mounted) return;
+      setState(() {
+        status = RelationStatus.declined;
+      });
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
   }
 
   Future<void> _blockUser() async {
@@ -218,10 +239,16 @@ class _ProfileUiState extends State<ProfileUi> {
   }
 
   Future<void> _unblockUser() async {
+    if (_isActionLoading) return;
     setState(() {
+      _isActionLoading = true;
       status = RelationStatus.none;
     });
-    await widget._relationRepository.unblockUser(widget._nickname);
+    try {
+      await widget._relationRepository.unblockUser(widget._nickname);
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
   }
 
   @override
@@ -320,6 +347,7 @@ class _ProfileUiState extends State<ProfileUi> {
                         Expanded(
                           child: CustomButton(
                             text: 'Accept friend request',
+                            isLoading: _isActionLoading,
                             onPressed: _acceptFriendRequest,
                             backgroundColor: Colors.green,
                           ),
@@ -328,6 +356,7 @@ class _ProfileUiState extends State<ProfileUi> {
                         Expanded(
                           child: CustomButton(
                             text: 'Decline friend request',
+                            isLoading: _isActionLoading,
                             onPressed: _declineFriendRequest,
                             backgroundColor: Colors.red,
                           ),
@@ -340,6 +369,7 @@ class _ProfileUiState extends State<ProfileUi> {
                 RelationStatus.accepted => [
                   CustomButton(
                     text: 'Remove from friends',
+                    isLoading: _isActionLoading,
                     onPressed: _removeFriend,
                     backgroundColor: Colors.red,
                   ),
@@ -348,6 +378,7 @@ class _ProfileUiState extends State<ProfileUi> {
                 RelationStatus.declined => [
                   CustomButton(
                     text: 'Send friend request',
+                    isLoading: _isActionLoading,
                     onPressed: _sendFriendRequest,
                     backgroundColor: Colors.deepPurple,
                   ),
@@ -359,6 +390,7 @@ class _ProfileUiState extends State<ProfileUi> {
                     children: [
                       CustomButton(
                         text: 'Send friend request',
+                        isLoading: _isActionLoading,
                         onPressed: _sendFriendRequest,
                         backgroundColor: Colors.deepPurple,
                       ),
@@ -482,6 +514,7 @@ class _ProfileUiState extends State<ProfileUi> {
                 const SizedBox(height: 60),
                 CustomButton(
                   text: 'Unblock user',
+                  isLoading: _isActionLoading,
                   onPressed: _unblockUser,
                   backgroundColor: Colors.red,
                   fontSize: 20,

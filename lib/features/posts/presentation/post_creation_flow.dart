@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:frontend/features/posts/domain/usecases/post_publisher.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post_draft.dart';
+import 'package:frontend/features/posts/domain/usecases/post_publisher.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -38,7 +38,11 @@ class PostCreationFlow {
     return _tryPublish(
       context,
       () => _publisher.publish(
-        PostDraft(location: location, image: image, backgroundPath: backgroundPath),
+        PostDraft(
+          location: location,
+          image: image,
+          backgroundPath: backgroundPath,
+        ),
       ),
     );
   }
@@ -67,14 +71,48 @@ class PostCreationFlow {
     BuildContext context,
     Future<void> Function() publish,
   ) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return const PopScope(
+          canPop: false,
+          child: Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text(
+                      'Creating post...',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
     try {
       await publish();
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       return true;
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to publish: $error')),
-        );
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to publish: $error')));
       }
       return false;
     }

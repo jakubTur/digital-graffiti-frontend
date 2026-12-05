@@ -118,6 +118,9 @@ class MapModel extends ChangeNotifier {
   /// Active animation controller for location movement
   AnimationController? _locationAnimationController;
 
+  /// Getter for whether initial location is still being acquired
+  bool get isFirstLocation => _isFirstLocation;
+
   /// Getter for user location
   LatLng get userLocation => _userLocation;
 

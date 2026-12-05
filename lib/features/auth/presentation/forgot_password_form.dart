@@ -23,23 +23,25 @@ class _ForgetPasswordForm extends State<ForgotPasswordForm> {
 
   final _formKey = GlobalKey<FormState>();
   String? _emailError;
+  bool _isLoading = false;
 
   void _onPressed() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     setState(() {
       _emailError = null;
+      _isLoading = true;
     });
     try {
       await widget.repo.resetPassword(_emailController.text);
 
-      if (context.mounted) {
-        context.go('/forgot-password-success');
-      }
+      if (!context.mounted) return;
+      context.go('/forgot-password-success');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _emailError = 'Failed to reset password';
+        _isLoading = false;
       });
     }
   }
@@ -62,9 +64,11 @@ class _ForgetPasswordForm extends State<ForgotPasswordForm> {
               children: [
                 Align(
                   alignment: Alignment.topRight,
-                  child: ScreenHeader(onBackPressed: () {
-                    context.go("/");
-                  }),
+                  child: ScreenHeader(
+                    onBackPressed: () {
+                      context.go("/");
+                    },
+                  ),
                 ),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -120,6 +124,7 @@ class _ForgetPasswordForm extends State<ForgotPasswordForm> {
                     ),
                     CustomButton(
                       text: 'Reset password',
+                      isLoading: _isLoading,
                       onPressed: _onPressed,
                       backgroundColor: Colors.red,
                     ),

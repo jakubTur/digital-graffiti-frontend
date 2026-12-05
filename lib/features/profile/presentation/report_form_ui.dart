@@ -164,7 +164,8 @@ class _ReportFormUiState extends State<ReportFormUi> {
                   child: SizedBox(
                     width: double.infinity,
                     child: CustomButton(
-                      text: _isSubmitting ? 'Reporting...' : 'Report',
+                      text: 'Report',
+                      isLoading: _isSubmitting,
                       onPressed: _canReport ? _report : null,
                       backgroundColor: Colors.red,
                     ),
