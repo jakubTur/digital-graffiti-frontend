@@ -4,7 +4,6 @@ import 'package:frontend/core/widgets/loading_screen.dart';
 import 'package:frontend/core/widgets/popup_text.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
-import 'package:frontend/features/friends/data/models/relation_response.dart';
 import 'package:frontend/features/friends/domain/entities/relation_status.dart';
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
 import 'package:frontend/features/friends/presentation/friend_card.dart';
@@ -48,12 +47,25 @@ class _FriendsListState extends State<FriendsList> {
     int? userId = await widget.authStorage.readId();
     String? userNickname = await widget.authStorage.readNickname();
     if (userId != null && userNickname != null) {
-      /// get friends
+      final relationsResults = await Future.wait([
+        widget.relationRepository.getRelations(userId, RelationStatus.accepted),
+        widget.relationRepository.getRelations(userId, RelationStatus.pending),
+        widget.relationRepository.getRelations(userId, RelationStatus.blocked),
+      ]);
 
-      List<RelationResponse> friendRelations = await widget.relationRepository
-          .getRelations(userId, RelationStatus.accepted);
+      final friendRelations = relationsResults[0];
+      final pending = relationsResults[1];
+      final blockedRelations = relationsResults[2];
 
-      List<UserResponse> loadedFriends = await Future.wait(
+      final receivedInvites = pending
+          .where((request) => request.senderNickname != userNickname)
+          .toList();
+
+      final userBlocked = blockedRelations
+          .where((request) => request.senderNickname == userNickname)
+          .toList();
+
+      final loadedFriends = await Future.wait(
         friendRelations.map(
           (relation) => widget.userRepository.getUserByNickname(
             relation.senderNickname == userNickname
@@ -63,30 +75,14 @@ class _FriendsListState extends State<FriendsList> {
         ),
       );
 
-      /// get pending invites from others
-
-      List<RelationResponse> pending = await widget.relationRepository
-          .getRelations(userId, RelationStatus.pending);
-
-      List<RelationResponse> receivedInvites = pending
-          .where((request) => request.senderNickname != userNickname)
-          .toList();
-
-      List<UserResponse> loadedInvites = await Future.wait(
+      final loadedInvites = await Future.wait(
         receivedInvites.map(
           (relation) =>
               widget.userRepository.getUserByNickname(relation.senderNickname),
         ),
       );
 
-      List<RelationResponse> blockedRelations = await widget.relationRepository
-          .getRelations(userId, RelationStatus.blocked);
-
-      List<RelationResponse> userBlocked = blockedRelations
-          .where((request) => request.senderNickname == userNickname)
-          .toList();
-
-      List<UserResponse> loadedBlocked = await Future.wait(
+      final loadedBlocked = await Future.wait(
         userBlocked.map(
           (relation) => widget.userRepository.getUserByNickname(
             relation.senderNickname == userNickname
