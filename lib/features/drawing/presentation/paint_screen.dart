@@ -81,8 +81,10 @@ class PaintScreen extends StatelessWidget {
                   Consumer2<PaintModel, BrushSettings>(
                     builder: (context, model, settings, _) => PaintUi(
                       canUndo: model.canUndo,
-                      hasStrokes: model.hasStrokes,
+                      canRedo: model.canRedo,
+                      canClear: model.hasStrokes || model.canRedo,
                       onUndo: model.undo,
+                      onRedo: model.redo,
                       onClear: model.clear,
                       isExporting: model.isExporting,
                       onDone: () =>

@@ -14,8 +14,10 @@ class PaintUi extends StatefulWidget {
   // callbacks for UI buttons; if you add any buttons pass their callbacks here.
   // this level of abstraction may be unnecessary but to keep things consistent try not to reference the model directly.
   final bool canUndo;
-  final bool hasStrokes;
+  final bool canRedo;
+  final bool canClear;
   final VoidCallback onUndo;
+  final VoidCallback onRedo;
   final VoidCallback onClear;
   final bool isExporting;
   final VoidCallback onDone;
@@ -31,8 +33,10 @@ class PaintUi extends StatefulWidget {
   const PaintUi({
     super.key,
     required this.canUndo,
-    required this.hasStrokes,
+    required this.canRedo,
+    required this.canClear,
     required this.onUndo,
+    required this.onRedo,
     required this.onClear,
     required this.isExporting,
     required this.onDone,
@@ -53,6 +57,9 @@ class PaintUi extends StatefulWidget {
 class _PaintUiState extends State<PaintUi> {
   static const _iconSize = 28.0;
   static const _minWidthDot = 4.0;
+
+  /// size shared by all buttons at the top of the screen.
+  static const _topIconSize = 32.0;
 
   _Menu? _openMenu;
 
@@ -102,18 +109,54 @@ class _PaintUiState extends State<PaintUi> {
       SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(10.0),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: IconButton(
-              tooltip: 'Back',
-              iconSize: 40,
-              icon: const Icon(
-                PhosphorIconsRegular.arrowLeft,
-                color: Colors.black,
+          child: Stack(
+            children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // maybePop goes through PaintScreen's PopScope (unsaved drawing prompt).
+                    _topButton(
+                      'Back',
+                      PhosphorIconsRegular.arrowLeft,
+                      () => Navigator.maybePop(context),
+                    ),
+                    _topButton(
+                      'Start over',
+                      PhosphorIconsRegular.trash,
+                      widget.canClear ? widget.onClear : null,
+                    ),
+                  ],
+                ),
               ),
-              // maybePop goes through PaintScreen's PopScope (unsaved drawing prompt).
-              onPressed: () => Navigator.maybePop(context),
-            ),
+              Align(
+                alignment: Alignment.topCenter,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _topButton(
+                      'Undo',
+                      PhosphorIconsRegular.arrowCounterClockwise,
+                      widget.canUndo ? widget.onUndo : null,
+                    ),
+                    _topButton(
+                      'Redo',
+                      PhosphorIconsRegular.arrowClockwise,
+                      widget.canRedo ? widget.onRedo : null,
+                    ),
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.topRight,
+                child: _topButton(
+                  'Done',
+                  PhosphorIconsRegular.check,
+                  widget.isExporting ? null : widget.onDone,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -151,21 +194,17 @@ class _PaintUiState extends State<PaintUi> {
                   states.contains(WidgetState.selected) ? Colors.white24 : null,
             ),
             overlayColor: const WidgetStatePropertyAll(Colors.white12),
+            // square highlight instead of the default pill shape.
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            ),
+            fixedSize: const WidgetStatePropertyAll(Size.square(44)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           ),
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Undo',
-              icon: const Icon(PhosphorIconsRegular.arrowCounterClockwise),
-              onPressed: widget.canUndo ? widget.onUndo : null,
-            ),
-            IconButton(
-              tooltip: 'Clear canvas',
-              icon: const Icon(PhosphorIconsRegular.trash),
-              onPressed: widget.hasStrokes ? widget.onClear : null,
-            ),
-            const Spacer(),
             _buildMenuButton(_Menu.brush, 'Brush', Icon(widget.brush.icon)),
             IconButton(
               tooltip: 'Eraser',
@@ -184,17 +223,21 @@ class _PaintUiState extends State<PaintUi> {
               'Width',
               _Dot(color: Colors.white, diameter: _widthDotDiameter),
             ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Done',
-              icon: const Icon(PhosphorIconsRegular.check),
-              onPressed: widget.isExporting ? null : widget.onDone,
-            ),
           ],
         ),
       ),
     ),
   );
+
+  // color is set on the button (not the icon) so disabled buttons grey out.
+  Widget _topButton(String tooltip, IconData icon, VoidCallback? onPressed) =>
+      IconButton(
+        tooltip: tooltip,
+        iconSize: _topIconSize,
+        color: Colors.black,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      );
 
   Widget _buildMenuButton(
     _Menu menu,

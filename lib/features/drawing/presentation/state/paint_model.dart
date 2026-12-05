@@ -57,7 +57,11 @@ class PaintModel extends ChangeNotifier {
   final ChangeNotifier _canvasRepaint = ChangeNotifier();
   Listenable get canvasRepaint => _canvasRepaint;
 
+  // lines removed by undo, most recent last. cleared when a new line is drawn.
+  final List<DrawnLine> _undone = [];
+
   bool get canUndo => _lines.isNotEmpty;
+  bool get canRedo => _undone.isNotEmpty;
   bool get hasStrokes => _lines.isNotEmpty || _currentLine != null;
 
   // call based on gestures
@@ -86,6 +90,7 @@ class PaintModel extends ChangeNotifier {
     final line = _currentLine;
     if (line == null) return;
     _lines.add(line);
+    _undone.clear();
     _cache.add(line, _canvasSize);
     _currentLine = null;
     _canvasRepaint.notifyListeners();
@@ -103,16 +108,27 @@ class PaintModel extends ChangeNotifier {
   // removes the last-drawn finished line (NOT the current stroke).
   void undo() {
     if (!canUndo) return;
-    _lines.removeLast();
+    _undone.add(_lines.removeLast());
     _cache.rebuild(_lines, _canvasSize);
     _canvasRepaint.notifyListeners();
     notifyListeners();
   }
 
-  // clears canvas.
+  // restores the most recently undone line.
+  void redo() {
+    if (!canRedo) return;
+    final line = _undone.removeLast();
+    _lines.add(line);
+    _cache.add(line, _canvasSize);
+    _canvasRepaint.notifyListeners();
+    notifyListeners();
+  }
+
+  // clears canvas ("start over"), including the redo history. not undoable.
   void clear() {
-    if (!hasStrokes) return;
+    if (!hasStrokes && !canRedo) return;
     _lines.clear();
+    _undone.clear();
     _currentLine = null;
     _cache.rebuild(_lines, _canvasSize);
     _canvasRepaint.notifyListeners();

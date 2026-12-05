@@ -13,6 +13,8 @@ abstract final class PhosphorIconsRegular {
   static const _family = 'PhosphorRegular';
   static const _package = 'phosphor_flutter';
 
+  static const arrowClockwise =
+      IconData(0xe036, fontFamily: _family, fontPackage: _package);
   static const arrowCounterClockwise =
       IconData(0xe038, fontFamily: _family, fontPackage: _package);
   static const arrowLeft = IconData(
