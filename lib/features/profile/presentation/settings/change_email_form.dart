@@ -84,7 +84,7 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _emailError = 'Incorrect current email';
+        _emailError = 'This email is used by another account';
         _isLoading = false;
       });
     }
