@@ -33,7 +33,6 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
 
     final mapModel = Provider.of<MapModel>(context, listen: false);
     mapModel.vsync = this;
-    mapModel.startUserLocationUpdates();
 
     _expandController = AnimationController(
       vsync: this,
@@ -338,16 +337,24 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
               ),
 
               // The user's location is NOT clustered.
-              MarkerLayer(
-                markers: [
-                  createMarkerFromData(
-                    map.userLocation,
-                    Icons.man,
-                    AuthorRelation.self.color,
+              if (!map.isFirstLocation)
+                TweenAnimationBuilder<LatLng>(
+                  tween: LatLngTween(
+                    begin: map.userLocation,
+                    end: map.userLocation,
                   ),
-                ],
-                rotate: true,
-              ),
+                  duration: MapModel.followDuration,
+                  builder: (context, location, _) => MarkerLayer(
+                    markers: [
+                      createMarkerFromData(
+                        location,
+                        Icons.man,
+                        AuthorRelation.self.color,
+                      ),
+                    ],
+                    rotate: true,
+                  ),
+                ),
             ],
           ),
         );

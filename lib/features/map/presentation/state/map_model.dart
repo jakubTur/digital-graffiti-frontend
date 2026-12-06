@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:developer';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:frontend/core/location/user_location_tracker.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/friends/domain/entities/relation_status.dart';
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
@@ -34,14 +36,20 @@ class MapModel extends ChangeNotifier {
     required this._authStorage,
     required this._relationRepository,
     required this._authorCache,
+    required this._locationTracker,
   }) {
     // author info (e.g. disabled status) arrives asynchronously; rebuild pins and trees when it does.
     _authorCache.addListener(notifyListeners);
+    _locationTracker.addListener(_onLocationChanged);
   }
 
   static const double postSearchRadius = 50;
 
   static const double maxPostViewDistance = 10.0;
+
+  static const double maxAccuracyTolerance = 15.0;
+
+  static const Duration followDuration = Duration(seconds: 1);
 
   static const Duration postPollInterval = Duration(seconds: 10);
 
@@ -53,14 +61,13 @@ class MapModel extends ChangeNotifier {
 
   final AuthorCache _authorCache;
 
+  final UserLocationTracker _locationTracker;
+
   final _mapController = MapController();
 
   TickerProvider? vsync;
 
   MapController get mapController => _mapController;
-
-  LatLng _userLocation = LatLng(0, 0);
-  bool _isFirstLocation = true;
 
   LatLng? _focusedLocation;
   bool _isTrackingUserLocation = true;
@@ -121,9 +128,6 @@ class MapModel extends ChangeNotifier {
   /// TODO (if needed): change this to work on user ID instead.
   String? _currentUsername;
 
-  /// Used to keep track of the user's location
-  StreamSubscription<Position>? _positionSubscription;
-
   /// Periodically fetches nearby posts. Started once the user's location is known.
   Timer? _postPollTimer;
 
@@ -136,17 +140,14 @@ class MapModel extends ChangeNotifier {
   /// Active animation controller for map movement
   AnimationController? _activeAnimationController;
 
-  /// Active animation controller for location movement
-  AnimationController? _locationAnimationController;
-
   /// Getter for whether initial location is still being acquired
-  bool get isFirstLocation => _isFirstLocation;
+  bool get isFirstLocation => _locationTracker.location == null;
 
   /// Getter for user location
-  LatLng get userLocation => _userLocation;
+  LatLng get userLocation => _locationTracker.location ?? const LatLng(0, 0);
 
   /// Getter for current camera focus location (either focused post or user location)
-  LatLng get currentFocusLocation => _focusedLocation ?? _userLocation;
+  LatLng get currentFocusLocation => _focusedLocation ?? userLocation;
 
   /// Getter for whether camera is currently tracking user location
   bool get isTrackingUserLocation => _isTrackingUserLocation;
@@ -224,15 +225,16 @@ class MapModel extends ChangeNotifier {
   /// getter for username.
   String? get currentUsername => _currentUsername;
 
-  /// Checks if user is within 10 meters of the given post
+  /// Checks if user is within view distance of the given post
   bool isPostWithinViewDistance(Post post) {
     final distance = Geolocator.distanceBetween(
-      _userLocation.latitude,
-      _userLocation.longitude,
+      userLocation.latitude,
+      userLocation.longitude,
       post.latitude,
       post.longitude,
     );
-    return distance <= maxPostViewDistance;
+    final tolerance = min(_locationTracker.accuracy ?? 0, maxAccuracyTolerance);
+    return distance <= maxPostViewDistance + tolerance;
   }
 
   /// post viewing handler.
@@ -243,7 +245,7 @@ class MapModel extends ChangeNotifier {
     }
     _selectedPostId = post.id;
     if (!isPostWithinViewDistance(post)) {
-      debugPrint('Cannot open post ${post.id}: user is farther than 10 meters');
+      debugPrint('Cannot open post ${post.id}: user is too far away');
       notifyListeners();
       return;
     }
@@ -357,7 +359,7 @@ class MapModel extends ChangeNotifier {
     _focusedLocation = null;
     _lastViewedProfileNickname = null;
     _selectedPostId = null;
-    moveMap(_userLocation, 19.4, 0.0);
+    moveMap(userLocation, 19.4, 0.0);
     unawaited(refreshPosts());
   }
 
@@ -398,7 +400,7 @@ class MapModel extends ChangeNotifier {
 
   /// Replaces stored posts with those currently near currentFocusLocation.
   Future<void> refreshPosts() async {
-    if (_isFetchingPosts || _isFirstLocation) return;
+    if (_isFetchingPosts || isFirstLocation) return;
     final token = await _authStorage.readAccessToken();
     if (token == null || token.isEmpty || _isDisposed) return;
 
@@ -429,98 +431,20 @@ class MapModel extends ChangeNotifier {
     );
   }
 
-  /// Call to start updating the user's location
-  void startUserLocationUpdates() async {
-    if (_positionSubscription != null) {
-      return;
-    }
-
-    try {
-      await _ensureLocationPermissions();
-      _positionSubscription =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.best,
-              distanceFilter: 1,
-            ),
-          ).listen((Position position) {
-            LatLng coordinates = LatLng(position.latitude, position.longitude);
-            if (_isFirstLocation) {
-              _userLocation = coordinates;
-              _isFirstLocation = false;
-              recenterMap(coordinates, 19.4, 0.0);
-              notifyListeners();
-              _startPostPolling();
-            } else {
-              _animateUserLocation(coordinates);
-              if (_isTrackingUserLocation) {
-                moveMap(
-                  coordinates,
-                  _mapController.camera.zoom,
-                  _mapController.camera.rotation,
-                );
-              }
-            }
-
-            debugPrint(
-              "New location: ${position.latitude} ${position.longitude}",
-            );
-          });
-    } catch (e) {
-      debugPrint(e.toString());
-      return;
-    }
-  }
-
-  void _animateUserLocation(LatLng targetLocation) {
-    if (vsync == null) {
-      _userLocation = targetLocation;
-      notifyListeners();
-      return;
-    }
-    _locationAnimationController?.dispose();
-    _locationAnimationController = null;
-
-    final startLocation = _userLocation;
-    final latTween = Tween<double>(
-      begin: startLocation.latitude,
-      end: targetLocation.latitude,
-    );
-    final lngTween = Tween<double>(
-      begin: startLocation.longitude,
-      end: targetLocation.longitude,
-    );
-
-    final controller = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: vsync!,
-    );
-    _locationAnimationController = controller;
-
-    final animation = CurvedAnimation(
-      parent: controller,
-      curve: Curves.fastOutSlowIn,
-    );
-
-    controller.addListener(() {
-      _userLocation = LatLng(
-        latTween.evaluate(animation),
-        lngTween.evaluate(animation),
+  void _onLocationChanged() {
+    if (_postPollTimer == null) {
+      recenterMap(userLocation);
+      _startPostPolling();
+    } else if (_isTrackingUserLocation) {
+      moveMap(
+        userLocation,
+        _mapController.camera.zoom,
+        _mapController.camera.rotation,
+        duration: followDuration,
+        curve: Curves.linear,
       );
-      notifyListeners();
-    });
-
-    animation.addStatusListener((status) {
-      if (status == AnimationStatus.completed ||
-          status == AnimationStatus.dismissed) {
-        controller.dispose();
-        if (_locationAnimationController == controller) {
-          _locationAnimationController = null;
-        }
-      }
-    });
-
-    controller.forward();
+    }
+    notifyListeners();
   }
 
   /// Function to move the map to coordinates, change zoom and rotation
@@ -530,7 +454,13 @@ class MapModel extends ChangeNotifier {
   }
 
   /// Function to move the map to coordinates smoothly
-  void moveMap(LatLng center, double zoom, double rotation) {
+  void moveMap(
+    LatLng center,
+    double zoom,
+    double rotation, {
+    Duration duration = const Duration(milliseconds: 1200),
+    Curve curve = Curves.fastOutSlowIn,
+  }) {
     if (vsync == null) {
       _mapController.move(center, zoom);
       return;
@@ -551,16 +481,10 @@ class MapModel extends ChangeNotifier {
 
     final rotationTween = Tween<double>(begin: camera.rotation, end: rotation);
 
-    final controller = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: vsync!,
-    );
+    final controller = AnimationController(duration: duration, vsync: vsync!);
     _activeAnimationController = controller;
 
-    final animation = CurvedAnimation(
-      parent: controller,
-      curve: Curves.fastOutSlowIn,
-    );
+    final animation = CurvedAnimation(parent: controller, curve: curve);
 
     controller.addListener(() {
       _mapController.moveAndRotate(
@@ -583,46 +507,12 @@ class MapModel extends ChangeNotifier {
     controller.forward();
   }
 
-  /// Checks the location permissions, throws an exception if unavailable
-  /// CODE PASTED FROM GEOLOCATOR TUTORIAL: https://pub.dev/packages/geolocator
-  Future<void> _ensureLocationPermissions() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      return Future.error('Location services are disabled.');
-    }
-
-    permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        return Future.error('Location permissions are denied');
-      }
-    }
-
-    if (permission == LocationPermission.deniedForever) {
-      return Future.error(
-        'Location permissions are permanently denied, we cannot request permissions.',
-      );
-    }
-  }
-
-  /// Stop listening to location updates
-  void stopLocationUpdates() {
-    _positionSubscription?.cancel();
-    _positionSubscription = null;
-  }
-
   @override
   void notifyListeners() {
     if (!_isDisposed) super.notifyListeners();
   }
 
   void detachVsync() {
-    _locationAnimationController?.dispose();
-    _locationAnimationController = null;
     _activeAnimationController?.dispose();
     _activeAnimationController = null;
     vsync = null;
@@ -632,7 +522,7 @@ class MapModel extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _authorCache.removeListener(notifyListeners);
-    stopLocationUpdates();
+    _locationTracker.removeListener(_onLocationChanged);
     _postPollTimer?.cancel();
     detachVsync();
     super.dispose();
