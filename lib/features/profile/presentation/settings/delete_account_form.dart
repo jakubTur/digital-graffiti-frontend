@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/custom_text_field.dart';
 import 'package:frontend/core/widgets/form_secondary_text.dart';
 import 'package:frontend/core/widgets/screen_header.dart';
-import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
-import 'package:frontend/features/auth/data/models/user_update_request.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/form_main_text.dart';
+import '../../../auth/data/datasources/auth_storage.dart';
 import '../../../auth/data/models/login_request.dart';
 import '../../../auth/domain/repositories/user_repository.dart';
 
@@ -56,16 +55,7 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
         LoginRequest(email: email ?? "", password: _passwordController.text),
       );
       int userId = await widget._authStorage.readId() ?? 0;
-      await widget._userRepository.updateUser(
-        userId,
-        UserUpdateRequest(
-          nickname: 'deleted user',
-          email: '',
-          verified: false,
-          active: false,
-          bio: '',
-        ),
-      );
+      await widget._userRepository.deleteUser(userId);
       widget._authStorage.clear();
       if (!mounted) return;
       context.go('/account-deleted');

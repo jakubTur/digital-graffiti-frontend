@@ -4,7 +4,7 @@ enum HiddenReason {
   blocked('user blocked'),
 
   /// the author's account is disabled. hidden for everyone.
-  disabled('user disabled');
+  disabled('user inactive');
 
   const HiddenReason(this.label);
 
