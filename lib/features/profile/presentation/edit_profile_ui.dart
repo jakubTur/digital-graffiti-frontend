@@ -160,9 +160,11 @@ class _EditProfileUiState extends State<EditProfileUi> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to update profile: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update profile: nickname already exists'),
+          ),
+        );
       }
       if (mounted) {
         setState(() {

@@ -57,6 +57,7 @@ class UserRepositoryImpl implements UserRepository {
 
   @override
   Future<LoginResponse> login(LoginRequest request) async {
+    clearUserCache();
     return await remoteDataSource.login(request);
   }
 
@@ -79,7 +80,7 @@ class UserRepositoryImpl implements UserRepository {
   @override
   Future<UserResponse> updateUser(int id, UserUpdateRequest request) async {
     final user = await remoteDataSource.updateUser(id, request);
-    _cacheUser(user, id: id);
+    _evictUser(id: id, nickname: request.nickname);
     return user;
   }
 
