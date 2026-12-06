@@ -103,7 +103,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
             onViewPost: onViewPost,
             authorRelation: authorRelationOf(post.username),
             isSelected: isSelected,
-            isDimmed: isPostRead(post) && !isSelected,
+            isDimmed: isPostRead(post),
             hideAvatar: hiddenReasonOf(post.username) != null,
           ),
         ),
