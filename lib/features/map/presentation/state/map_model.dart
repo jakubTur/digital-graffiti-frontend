@@ -62,15 +62,19 @@ class MapModel extends ChangeNotifier {
 
   final cameraAnimator = CameraAnimator();
 
-  LatLng? _focusedLocation;
+  Post? _focusedPost;
   bool _isTrackingUserLocation = true;
 
-  int? _selectedPostId;
+  int? _highlightedPostId;
 
-  int? get selectedPostId => _selectedPostId;
+  bool isPostHighlighted(Post post) =>
+      post.id != null && post.id == _highlightedPostId;
 
-  bool isPostSelected(Post post) =>
-      post.id != null && post.id == _selectedPostId;
+  void stopHighlighting(Post post) {
+    if (!isPostHighlighted(post)) return;
+    _highlightedPostId = null;
+    notifyListeners();
+  }
 
   String? _lastViewedProfileNickname;
 
@@ -137,7 +141,10 @@ class MapModel extends ChangeNotifier {
   LatLng get userLocation => _locationTracker.location ?? const LatLng(0, 0);
 
   /// Getter for current camera focus location (either focused post or user location)
-  LatLng get currentFocusLocation => _focusedLocation ?? userLocation;
+  LatLng get currentFocusLocation {
+    final post = _focusedPost;
+    return post == null ? userLocation : LatLng(post.latitude, post.longitude);
+  }
 
   /// Getter for whether camera is currently tracking user location
   bool get isTrackingUserLocation => _isTrackingUserLocation;
@@ -233,10 +240,8 @@ class MapModel extends ChangeNotifier {
       log("Can't view post because its ID is null!");
       return;
     }
-    _selectedPostId = post.id;
     if (!isPostWithinViewDistance(post)) {
       debugPrint('Cannot open post ${post.id}: user is too far away');
-      notifyListeners();
       return;
     }
     List<Drawing> drawings;
@@ -269,10 +274,10 @@ class MapModel extends ChangeNotifier {
   Future<void> focusOnPostFromProfile(Post post, String profileNickname) async {
     _lastViewedProfileNickname = profileNickname;
     _isTrackingUserLocation = false;
-    _focusedLocation = LatLng(post.latitude, post.longitude);
-    _selectedPostId = post.id;
+    _focusedPost = post;
+    _highlightedPostId = post.id;
 
-    cameraAnimator.moveTo(_focusedLocation!);
+    cameraAnimator.moveTo(currentFocusLocation);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -318,10 +323,10 @@ class MapModel extends ChangeNotifier {
     }
 
     _isTrackingUserLocation = false;
-    _focusedLocation = LatLng(targetPost.latitude, targetPost.longitude);
-    _selectedPostId = targetPost.id;
+    _focusedPost = targetPost;
+    _highlightedPostId = targetPost.id;
 
-    cameraAnimator.moveTo(_focusedLocation!);
+    cameraAnimator.moveTo(currentFocusLocation);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -346,9 +351,9 @@ class MapModel extends ChangeNotifier {
   /// Returns camera focus back to user location and resumes tracking user movement
   void returnToUserLocation() {
     _isTrackingUserLocation = true;
-    _focusedLocation = null;
+    _focusedPost = null;
     _lastViewedProfileNickname = null;
-    _selectedPostId = null;
+    _highlightedPostId = null;
     cameraAnimator.moveTo(userLocation);
     unawaited(refreshPosts());
   }
@@ -356,7 +361,7 @@ class MapModel extends ChangeNotifier {
   /// Clears profile return shortcut
   void clearProfileReturn() {
     _lastViewedProfileNickname = null;
-    _selectedPostId = null;
+    _highlightedPostId = null;
     notifyListeners();
   }
 

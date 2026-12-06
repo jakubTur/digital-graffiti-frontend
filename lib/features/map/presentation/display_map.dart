@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
-import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/map/presentation/post_pin.dart';
+import 'package:frontend/features/map/presentation/pulse_highlight.dart';
 import 'package:frontend/features/map/presentation/state/camera_animator.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -79,20 +79,9 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   }
 
   // Creates only post markers, without the user's location.
-  List<Marker> buildMarkers(
-    List<Post> posts,
-    ValueChanged<Post> onViewPost,
-    bool Function(Post) isPostRead,
-    bool Function(Post) isPostSelected,
-    AuthorRelation Function(String) authorRelationOf,
-    HiddenReason? Function(String) hiddenReasonOf,
-  ) {
-    final markers = <Marker>[];
-
-    for (final post in posts) {
-      final isSelected = isPostSelected(post);
-
-      markers.add(
+  List<Marker> buildMarkers(MapModel map) {
+    return [
+      for (final post in map.visiblePosts)
         Marker(
           key: ValueKey<Post>(post),
           point: LatLng(post.latitude, post.longitude),
@@ -100,18 +89,21 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
           height: 80,
           child: PostPin(
             post: post,
-            onViewPost: onViewPost,
-            authorRelation: authorRelationOf(post.username),
-            isSelected: isSelected,
-            isDimmed: isPostRead(post),
-            hideAvatar: hiddenReasonOf(post.username) != null,
+            onViewPost: map.requestPostView,
+            authorRelation: map.authorRelationOf(post.username),
+            isHighlighted: map.isPostHighlighted(post),
+            isDimmed: map.isPostRead(post),
+            hideAvatar: map.hiddenReasonOf(post.username) != null,
           ),
         ),
-      );
-    }
-
-    return markers;
+    ];
   }
+
+  List<Post> _postsIn(List<Marker> markers) => markers
+      .map((marker) => marker.key)
+      .whereType<ValueKey<Post>>()
+      .map((key) => key.value)
+      .toList();
 
   // Keep the new zoom restriction from dev.
   double _calculateMinZoom(LatLng focusLocation, Size size) {
@@ -243,14 +235,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
               // SCRUM-80: Cluster nearby post markers.
               MarkerClusterLayerWidget(
                 options: MarkerClusterLayerOptions(
-                  markers: buildMarkers(
-                    map.visiblePosts,
-                    map.requestPostView,
-                    map.isPostRead,
-                    map.isPostSelected,
-                    map.authorRelationOf,
-                    map.hiddenReasonOf,
-                  ),
+                  markers: buildMarkers(map),
                   maxClusterRadius: 60,
                   size: const Size(48, 48),
                   padding: const EdgeInsets.all(50),
@@ -261,11 +246,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
 
                   // SCRUM-109: Show the posts in a cluster.
                   onClusterTap: (cluster) {
-                    final clusterPosts = cluster.mapMarkers
-                        .map((marker) => marker.key)
-                        .whereType<ValueKey<Post>>()
-                        .map((key) => key.value)
-                        .toList();
+                    final clusterPosts = _postsIn(cluster.mapMarkers);
 
                     if (clusterPosts.isEmpty) return;
 
@@ -302,6 +283,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                                         subtitle: Text('By ${post.username}'),
                                         onTap: () {
                                           Navigator.of(sheetContext).pop();
+                                          map.stopHighlighting(post);
                                           map.requestPostView(post);
                                         },
                                       );
@@ -317,7 +299,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                   },
 
                   builder: (context, clusteredMarkers) {
-                    return Container(
+                    final bubble = Container(
                       decoration: BoxDecoration(
                         color: Colors.deepPurple,
                         shape: BoxShape.circle,
@@ -333,6 +315,10 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                         ),
                       ),
                     );
+                    final clusterPosts = _postsIn(clusteredMarkers);
+                    return clusterPosts.any(map.isPostHighlighted)
+                        ? PulseHighlight(child: bubble)
+                        : bubble;
                   },
                 ),
               ),
