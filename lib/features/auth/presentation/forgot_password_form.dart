@@ -34,16 +34,9 @@ class _ForgetPasswordForm extends State<ForgotPasswordForm> {
     });
     try {
       await widget.repo.resetPassword(_emailController.text);
-
-      if (!context.mounted) return;
-      context.go('/forgot-password-success');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _emailError = 'Failed to reset password';
-        _isLoading = false;
-      });
-    }
+    } catch (_) {}
+    if (!context.mounted) return;
+    context.go('/forgot-password-success');
   }
 
   @override
