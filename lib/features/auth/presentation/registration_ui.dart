@@ -45,7 +45,7 @@ class RegistrationUiState extends State<RegistrationUi> {
     setState(() {
       isLoading = true;
     });
-    widget.authStorage.clear();
+    await widget.authStorage.clear();
     final User user = User(
       nickname: nicknameController.text,
       password: passwordController.text,

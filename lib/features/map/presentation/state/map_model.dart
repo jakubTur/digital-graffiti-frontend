@@ -397,6 +397,8 @@ class MapModel extends ChangeNotifier {
   /// Replaces stored posts with those currently near currentFocusLocation.
   Future<void> refreshPosts() async {
     if (_isFetchingPosts || _isFirstLocation) return;
+    final token = await _authStorage.readAccessToken();
+    if (token == null || token.isEmpty || _isDisposed) return;
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -616,14 +618,21 @@ class MapModel extends ChangeNotifier {
     if (!_isDisposed) super.notifyListeners();
   }
 
+  void detachVsync() {
+    _locationAnimationController?.dispose();
+    _locationAnimationController = null;
+    _activeAnimationController?.dispose();
+    _activeAnimationController = null;
+    vsync = null;
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
     _authorCache.removeListener(notifyListeners);
     stopLocationUpdates();
     _postPollTimer?.cancel();
-    _activeAnimationController?.dispose();
-    _locationAnimationController?.dispose();
+    detachVsync();
     super.dispose();
   }
 
@@ -696,6 +705,9 @@ class MapModel extends ChangeNotifier {
   }
 
   Future<void> loadReadPostIds() async {
+    final token = await _authStorage.readAccessToken();
+    if (token == null || token.isEmpty || _isDisposed) return;
+
     try {
       final ids = await _postsRepository.getReadPostIds();
 

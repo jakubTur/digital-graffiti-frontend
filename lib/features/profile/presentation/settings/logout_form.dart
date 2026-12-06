@@ -36,9 +36,11 @@ class LogoutForm extends StatelessWidget {
                         Expanded(
                           child: CustomButton(
                             text: 'Yes',
-                            onPressed: () {
-                              authStorage.clear();
-                              context.go("/");
+                            onPressed: () async {
+                              await authStorage.clear();
+                              if (context.mounted) {
+                                context.go("/");
+                              }
                             },
                             backgroundColor: Colors.green,
                           ),

@@ -72,8 +72,8 @@ class _ChangePasswordFormState extends State<ChangePasswordForm> {
         password: _newPasswordController.text,
       );
       await widget._userRepository.updatePassword(id, request);
-      widget._authStorage.clear();
-      if (!context.mounted) return;
+      await widget._authStorage.clear();
+      if (!mounted) return;
       context.go('/password-changed');
     } catch (e) {
       debugPrint(e.toString());

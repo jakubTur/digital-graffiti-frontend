@@ -58,6 +58,10 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    try {
+      final mapModel = Provider.of<MapModel>(context, listen: false);
+      mapModel.detachVsync();
+    } catch (_) {}
     _expandController.dispose();
     _fadeController.dispose();
     super.dispose();

@@ -266,8 +266,10 @@ class MyApp extends StatelessWidget {
       ),
       GoRoute(
         path: '/password-changed',
-        builder: (context, state) =>
-            SuccessScreen('Your password was changed', 'Please login again'),
+        builder: (context, state) => SuccessScreen(
+          'Your password was changed',
+          'Please activate the new password by clicking the link in the verification e-mail and login again',
+        ),
       ),
       GoRoute(
         path: '/forgot-password',

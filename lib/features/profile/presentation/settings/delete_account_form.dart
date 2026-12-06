@@ -54,9 +54,12 @@ class _DeleteAccountState extends State<DeleteAccountForm> {
       final _ = await widget._userRepository.login(
         LoginRequest(email: email ?? "", password: _passwordController.text),
       );
-      int userId = await widget._authStorage.readId() ?? 0;
+      int? userId = await widget._authStorage.readId();
+      if (userId == null) {
+        throw Exception('User ID not found');
+      }
       await widget._userRepository.deleteUser(userId);
-      widget._authStorage.clear();
+      await widget._authStorage.clear();
       if (!mounted) return;
       context.go('/account-deleted');
     } catch (e) {
