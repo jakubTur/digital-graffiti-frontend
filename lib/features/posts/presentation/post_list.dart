@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../domain/entities/post.dart';
 import 'post_card.dart';
@@ -10,12 +11,12 @@ class PostList extends StatefulWidget {
   const PostList({
     super.key,
     required this.posts,
-    this.userPosition,
+    this.userLocation,
     this.onPostTap,
   });
 
   final List<Post> posts;
-  final Position? userPosition;
+  final LatLng? userLocation;
   final ValueChanged<Post>? onPostTap;
 
   @override
@@ -26,10 +27,10 @@ class _PostListState extends State<PostList> {
   PostSortCriteria _sortCriteria = PostSortCriteria.date;
 
   double? _calculateDistance(Post post) {
-    if (widget.userPosition == null) return null;
+    if (widget.userLocation == null) return null;
     return Geolocator.distanceBetween(
-      widget.userPosition!.latitude,
-      widget.userPosition!.longitude,
+      widget.userLocation!.latitude,
+      widget.userLocation!.longitude,
       post.latitude,
       post.longitude,
     );
@@ -40,7 +41,7 @@ class _PostListState extends State<PostList> {
     if (_sortCriteria == PostSortCriteria.date) {
       sorted.sort((a, b) => b.postedAt.compareTo(a.postedAt));
     } else {
-      if (widget.userPosition != null) {
+      if (widget.userLocation != null) {
         sorted.sort((a, b) {
           final distA = _calculateDistance(a) ?? double.infinity;
           final distB = _calculateDistance(b) ?? double.infinity;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:frontend/core/location/user_location_tracker.dart';
 import 'package:frontend/features/friends/data/models/relation_nickname_request.dart';
 import 'package:frontend/features/friends/data/models/relation_response.dart';
 import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
@@ -7,7 +8,6 @@ import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
 import 'package:frontend/features/posts/presentation/post_list.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -63,7 +63,6 @@ class _ProfileUiState extends State<ProfileUi> {
   List<Post>? _posts;
   bool _isLoadingPosts = false;
   bool _isActionLoading = false;
-  Position? _userPosition;
   String? _postsError;
 
   @override
@@ -71,10 +70,10 @@ class _ProfileUiState extends State<ProfileUi> {
     super.initState();
     status = widget._relationStatus;
     initiator = widget._relationInitiator;
-    _loadPostsAndLocation();
+    _loadPosts();
   }
 
-  Future<void> _loadPostsAndLocation() async {
+  Future<void> _loadPosts() async {
     if (status != RelationStatus.accepted && status != RelationStatus.self) {
       return;
     }
@@ -83,28 +82,6 @@ class _ProfileUiState extends State<ProfileUi> {
       _isLoadingPosts = true;
       _postsError = null;
     });
-
-    Position? position;
-    try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (serviceEnabled) {
-        LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        if (permission == LocationPermission.whileInUse ||
-            permission == LocationPermission.always) {
-          position = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.best,
-              timeLimit: Duration(seconds: 5),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('Error getting position for profile posts: $e');
-    }
 
     List<Post> fetchedPosts = [];
     try {
@@ -119,7 +96,6 @@ class _ProfileUiState extends State<ProfileUi> {
     if (!mounted) return;
     setState(() {
       _posts = fetchedPosts;
-      _userPosition = position;
       _isLoadingPosts = false;
     });
   }
@@ -173,7 +149,7 @@ class _ProfileUiState extends State<ProfileUi> {
       setState(() {
         status = RelationStatus.accepted;
       });
-      await _loadPostsAndLocation();
+      await _loadPosts();
       _notifyRelationChanged();
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
@@ -487,7 +463,7 @@ class _ProfileUiState extends State<ProfileUi> {
               ] else ...[
                 PostList(
                   posts: _posts!,
-                  userPosition: _userPosition,
+                  userLocation: context.watch<UserLocationTracker>().location,
                   onPostTap: (post) async {
                     try {
                       final mapModel = context.read<MapModel>();

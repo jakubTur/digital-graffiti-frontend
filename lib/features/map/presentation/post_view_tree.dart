@@ -61,7 +61,8 @@ class _PostViewTreeState extends State<PostViewTree> {
         final map = context.read<MapModel>();
 
         /// pin offset with coordinates converted for initial zoom animation
-        final pinOffset = map.mapController.camera.latLngToScreenOffset(
+        final camera = map.cameraAnimator.mapController.camera;
+        final pinOffset = camera.latLngToScreenOffset(
           LatLng(post.latitude, post.longitude),
         );
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:frontend/core/camera/camera.dart';
+import 'package:frontend/core/location/user_location_tracker.dart';
 import 'package:frontend/core/widgets/success_screen.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
 import 'package:frontend/features/auth/presentation/forgot_password_form.dart';
@@ -126,11 +127,15 @@ class MyApp extends StatelessWidget {
                 create: (_) => AuthorCache(userRepository),
               ),
               ChangeNotifierProvider(
+                create: (_) => UserLocationTracker()..start(),
+              ),
+              ChangeNotifierProvider(
                 create: (context) => MapModel(
                   postsRepository: postsRepository,
                   authStorage: authStorage,
                   relationRepository: relationRepository,
                   authorCache: context.read<AuthorCache>(),
+                  locationTracker: context.read<UserLocationTracker>(),
                 )..loadRelations(),
               ),
             ],
