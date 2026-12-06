@@ -8,6 +8,7 @@ import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:frontend/features/map/presentation/post_selection.dart';
 
 class DisplayMap extends StatefulWidget {
   const DisplayMap({super.key});
@@ -194,15 +195,26 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
           },
           child: FlutterMap(
             mapController: mapModel.mapController,
-            options: MapOptions(
-              minZoom: minZoom,
-              interactionOptions: const InteractionOptions(
-                flags:
-                    InteractiveFlag.all &
-                    ~InteractiveFlag.drag &
-                    ~InteractiveFlag.pinchMove,
-              ),
-            ),
+                options: MapOptions(
+                  minZoom: minZoom,
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.all &
+                        ~InteractiveFlag.drag &
+                        ~InteractiveFlag.pinchMove,
+                  ),
+                  onPositionChanged: (camera, hasGesture) {
+                    final target = map.currentFocusLocation;
+
+                    if (camera.center.latitude != target.latitude ||
+                        camera.center.longitude != target.longitude) {
+                      mapModel.mapController.moveAndRotate(
+                        target,
+                        camera.zoom,
+                        camera.rotation,
+                      );
+                    }
+                  },
+                ),
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -307,10 +319,17 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                                         ),
                                         title: Text('Post #${post.id}'),
                                         subtitle: Text('By ${post.username}'),
-                                        onTap: () {
-                                          Navigator.of(sheetContext).pop();
-                                          map.requestPostView(post);
-                                        },
+                                                onTap: () async {
+                                                  Navigator.of(sheetContext).pop();
+
+                                                  await handlePostSelection(
+                                                    context,
+                                                    map,
+                                                    post,
+                                                    map.requestPostView,
+                                                  );
+                                                },
+
                                       );
                                     },
                                   ),

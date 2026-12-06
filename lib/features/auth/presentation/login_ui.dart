@@ -64,28 +64,32 @@ class _LoginUiState extends State<LoginUi> {
       if (!mounted) return;
       context.go('/map');
     
+    
     } on ApiException catch (error) {
-      String? errorCode;
+      String? code;
 
       try {
-        final response = jsonDecode(error.message);
+        final decoded = jsonDecode(error.message);
 
-        if (response is Map) {
-          errorCode = response['code']?.toString();
+        if (decoded is Map<String, dynamic>) {
+          code = decoded['code']?.toString();
         }
       } on FormatException {
-        errorCode = null;
+        code = null;
       }
 
-      String message;
+      final String message;
 
       if (error.statusCode == 403 &&
-          errorCode == 'ACCOUNT_BANNED') {
+          code == 'ACCOUNT_BANNED') {
         message = 'Your account has been banned.';
-      } else if (error.statusCode == 403) {
+      } else if (error.statusCode == 403 &&
+          code == 'EMAIL_NOT_VERIFIED') {
         message = 'Please verify your email before logging in.';
       } else if (error.statusCode == 401) {
-        message = 'Email or password is incorrect';
+        message = 'Email or password is incorrect.';
+      } else if (error.statusCode == 403) {
+        message = 'Access denied. Please contact support.';
       } else {
         message = 'Login failed. Please try again.';
       }

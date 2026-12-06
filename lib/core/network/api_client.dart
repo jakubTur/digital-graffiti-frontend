@@ -111,24 +111,22 @@ class ApiClient {
       default:
         throw Exception('Unsupported method: $method');
     }
+    
     final text = utf8.decode(response.bodyBytes);
-    debugPrint('response: ${response.statusCode} $text');
+    Map<String, dynamic>? responseJson;
     if (text.trim().isNotEmpty) {
-      final data = jsonDecode(text);
-      debugPrint('data: $data');
-      final code = data is Map<String, dynamic> ? data['code'] : null;
-      debugPrint(
-        'refresh check: code=$code refreshed=$refreshed '
-        'provider=${refreshTokenProvider != null}',
-      );
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map<String, dynamic>) {
+          responseJson = decoded;
+        }
+      } on FormatException {
+        responseJson = null;
+      }
     }
 
-    final refreshToken = await refreshTokenProvider?.call();
-    debugPrint('refresh token present: ${refreshToken != null}');
     if (response.statusCode != expectedStatusCode) {
-      final code = jsonDecode(text) is Map<String, dynamic>
-          ? jsonDecode(text)['code']
-          : null;
+      final code = responseJson?['code'];
       if (response.statusCode == 401 &&
           code != null &&
           code == 'ACCESS_TOKEN_EXPIRED' &&
