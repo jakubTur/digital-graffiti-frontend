@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
@@ -96,8 +97,11 @@ class MapModel extends ChangeNotifier {
 
   Set<String> _friendNicknames = {};
 
-  /// users blocked by the current user. their images are hidden.
+  /// users blocked by the current user or who blocked the current user. their images are hidden.
   Set<String> _blockedNicknames = {};
+
+  int _relationsVersion = 0;
+  int get relationsVersion => _relationsVersion;
 
   PostAuthorFilter get authorFilter => _authorFilter;
   bool _filtersVisible = false;
@@ -372,6 +376,15 @@ class MapModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads relations and re-fetches drawings for the currently viewed post (if any).
+  Future<void> reloadCurrentPostOrRelations() async {
+    if (_postToView != null) {
+      requestPostView(_postToView!);
+    } else {
+      await loadRelations();
+    }
+  }
+
   Future<void> deleteDrawing(Drawing drawing) async {
     if (drawing.parent_id == -1) {
       await _postsRepository.deletePost(drawing.post_id);
@@ -386,6 +399,8 @@ class MapModel extends ChangeNotifier {
   /// Replaces stored posts with those currently near currentFocusLocation.
   Future<void> refreshPosts() async {
     if (_isFetchingPosts || _isFirstLocation) return;
+    final token = await _authStorage.readAccessToken();
+    if (token == null || token.isEmpty || _isDisposed) return;
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -605,14 +620,21 @@ class MapModel extends ChangeNotifier {
     if (!_isDisposed) super.notifyListeners();
   }
 
+  void detachVsync() {
+    _locationAnimationController?.dispose();
+    _locationAnimationController = null;
+    _activeAnimationController?.dispose();
+    _activeAnimationController = null;
+    vsync = null;
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
     _authorCache.removeListener(notifyListeners);
     stopLocationUpdates();
     _postPollTimer?.cancel();
-    _activeAnimationController?.dispose();
-    _locationAnimationController?.dispose();
+    detachVsync();
     super.dispose();
   }
 
@@ -642,7 +664,6 @@ class MapModel extends ChangeNotifier {
 
     // set before fetching, so own posts are recognized even if the fetch fails.
     _currentUsername = nickname;
-    notifyListeners();
 
     try {
       final [friendRelations, blockedRelations] = await Future.wait([
@@ -661,17 +682,30 @@ class MapModel extends ChangeNotifier {
           .where((name) => name.isNotEmpty)
           .toSet();
 
-      // only blocks made by the current user hide content.
+      // blocks involving the current user hide content.
       final blockedNicknames = blockedRelations
-          .where((relation) => relation.senderNickname == nickname)
-          .map((relation) => relation.receiverNickname)
+          .map((relation) {
+            if (relation.senderNickname == nickname) {
+              return relation.receiverNickname;
+            }
+
+            return relation.senderNickname;
+          })
           .where((name) => name.isNotEmpty)
           .toSet();
 
       if (_isDisposed) return;
 
+      final changed =
+          _relationsVersion == 0 ||
+          !setEquals(_friendNicknames, friendNicknames) ||
+          !setEquals(_blockedNicknames, blockedNicknames);
+
       _friendNicknames = friendNicknames;
       _blockedNicknames = blockedNicknames;
+      if (changed) {
+        _relationsVersion++;
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('Failed to load friends: $e');
@@ -679,6 +713,9 @@ class MapModel extends ChangeNotifier {
   }
 
   Future<void> loadReadPostIds() async {
+    final token = await _authStorage.readAccessToken();
+    if (token == null || token.isEmpty || _isDisposed) return;
+
     try {
       final ids = await _postsRepository.getReadPostIds();
 

@@ -27,12 +27,14 @@ class PostViewTree extends StatefulWidget {
 }
 
 class _PostViewTreeState extends State<PostViewTree> {
-
   /// GraphView nodes
   final _nodes = <int, Node>{};
-  
+
   /// ID of currently viewed post
   int? _nodesPostId;
+
+  /// relations version of currently built tree
+  int? _nodesRelationsVersion;
 
   /// aspect ratio of image on post.
   Future<double>? _aspectRatio;
@@ -44,16 +46,18 @@ class _PostViewTreeState extends State<PostViewTree> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<MapModel, (Post?, List<Drawing>?)>(
-      selector: (_, map) => (map.postToView, map.drawingsOnPostToView),
+    return Selector<MapModel, (Post?, List<Drawing>?, int)>(
+      selector: (_, map) =>
+          (map.postToView, map.drawingsOnPostToView, map.relationsVersion),
       builder: (context, data, _) {
-        final (post, drawings) = data;
+        final (post, drawings, relationsVersion) = data;
         if (post == null) return const SizedBox.shrink();
         if (_nodesPostId != post.id) {
           _nodesPostId = post.id;
           _nodes.clear();
           _aspectRatio = _imageAspectRatio(post.imageUrl);
         }
+        _nodesRelationsVersion = relationsVersion;
         final map = context.read<MapModel>();
 
         /// pin offset with coordinates converted for initial zoom animation
@@ -213,13 +217,19 @@ class _PostViewTreeState extends State<PostViewTree> {
           // no drawing on top of content the user can't see.
           onDraw: drawing.active && hiddenReason == null
               ? () async {
-                  if (await widget._postCreationFlow.drawOn(context, drawing, layers)) {
+                  if (await widget._postCreationFlow.drawOn(
+                    context,
+                    drawing,
+                    layers,
+                  )) {
                     map.requestPostView(post);
                   }
                 }
               : null,
           onImageTap: () => _fitToScreen(node),
-          onDelete: isOwn && drawing.active ? () => _delete(map, drawing) : null,
+          onDelete: isOwn && drawing.active
+              ? () => _delete(map, drawing)
+              : null,
         );
       },
     );
@@ -240,9 +250,8 @@ class _PostViewTreeState extends State<PostViewTree> {
       await map.deleteDrawing(drawing);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete: $error')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to delete: $error')));
       }
     }
   }
@@ -263,9 +272,8 @@ class _PostViewTreeState extends State<PostViewTree> {
   static Future<double> _imageAspectRatio(String? url) {
     if (url == null) return Future.value(1);
     final completer = Completer<double>();
-    final stream = CachedNetworkImageProvider(
-      url,
-    ).resolve(ImageConfiguration.empty);
+    final stream = CachedNetworkImageProvider(url)
+        .resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {

@@ -77,9 +77,9 @@ class _ChangeEmailFormState extends State<ChangeEmailForm> {
       );
       await widget._userRepository.updateUser(id, userRequest);
 
-      widget._authStorage.clear();
+      await widget._authStorage.clear();
 
-      if (!context.mounted) return;
+      if (!mounted) return;
       context.go('/email-changed');
     } catch (e) {
       if (!mounted) return;

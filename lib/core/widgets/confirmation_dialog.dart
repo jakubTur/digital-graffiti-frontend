@@ -48,6 +48,15 @@ class ConfirmationDialog extends StatelessWidget {
     isDestructive: true,
   );
 
+  /// prompt for starting over / clearing the canvas on the drawing screen.
+  static Future<bool> showStartOver(BuildContext context) => show(
+    context: context,
+    title: 'Start over?',
+    content: 'Are you sure you want to clear the canvas? All strokes and text will be deleted.',
+    confirmText: 'Clear',
+    isDestructive: true,
+  );
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
