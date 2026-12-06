@@ -263,6 +263,8 @@ class _ProfileUiState extends State<ProfileUi> {
     try {
       await widget._relationRepository.unblockUser(widget._nickname);
       _notifyRelationChanged();
+    } catch (e) {
+      debugPrint('Error unblocking user: $e');
     } finally {
       if (mounted) setState(() => _isActionLoading = false);
     }

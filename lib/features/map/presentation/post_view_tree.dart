@@ -52,13 +52,12 @@ class _PostViewTreeState extends State<PostViewTree> {
       builder: (context, data, _) {
         final (post, drawings, relationsVersion) = data;
         if (post == null) return const SizedBox.shrink();
-        if (_nodesPostId != post.id ||
-            _nodesRelationsVersion != relationsVersion) {
+        if (_nodesPostId != post.id) {
           _nodesPostId = post.id;
-          _nodesRelationsVersion = relationsVersion;
           _nodes.clear();
           _aspectRatio = _imageAspectRatio(post.imageUrl);
         }
+        _nodesRelationsVersion = relationsVersion;
         final map = context.read<MapModel>();
 
         /// pin offset with coordinates converted for initial zoom animation
@@ -188,7 +187,7 @@ class _PostViewTreeState extends State<PostViewTree> {
       ..subtreeSeparation = 40;
 
     return GraphView.builder(
-      key: ValueKey((post.id, map.relationsVersion)),
+      key: ValueKey(post.id),
       graph: graph,
       controller: _graphController,
       animated: false,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
@@ -377,9 +378,10 @@ class MapModel extends ChangeNotifier {
 
   /// Reloads relations and re-fetches drawings for the currently viewed post (if any).
   Future<void> reloadCurrentPostOrRelations() async {
-    await loadRelations();
     if (_postToView != null) {
       requestPostView(_postToView!);
+    } else {
+      await loadRelations();
     }
   }
 
@@ -662,7 +664,6 @@ class MapModel extends ChangeNotifier {
 
     // set before fetching, so own posts are recognized even if the fetch fails.
     _currentUsername = nickname;
-    notifyListeners();
 
     try {
       final [friendRelations, blockedRelations] = await Future.wait([
@@ -695,9 +696,16 @@ class MapModel extends ChangeNotifier {
 
       if (_isDisposed) return;
 
+      final changed =
+          _relationsVersion == 0 ||
+          !setEquals(_friendNicknames, friendNicknames) ||
+          !setEquals(_blockedNicknames, blockedNicknames);
+
       _friendNicknames = friendNicknames;
       _blockedNicknames = blockedNicknames;
-      _relationsVersion++;
+      if (changed) {
+        _relationsVersion++;
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('Failed to load friends: $e');

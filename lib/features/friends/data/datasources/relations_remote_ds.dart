@@ -81,6 +81,10 @@ class RelationsRemoteDataSource {
   }
 
   Future<void> unblockUser(String nickname) async {
-    await api.post('/api/relations/unblock/$nickname', body: {});
+    await api.post(
+      '/api/relations/unblock/$nickname',
+      body: {},
+      expectedStatusCode: 200,
+    );
   }
 }
