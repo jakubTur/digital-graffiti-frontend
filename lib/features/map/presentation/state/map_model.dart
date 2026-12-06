@@ -4,8 +4,6 @@ import 'dart:developer';
 import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:frontend/core/location/user_location_tracker.dart';
 import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/friends/domain/entities/relation_status.dart';
@@ -13,6 +11,7 @@ import 'package:frontend/features/friends/domain/repositories/relation_repositor
 import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/map/presentation/state/author_cache.dart';
+import 'package:frontend/features/map/presentation/state/camera_animator.dart';
 import 'package:frontend/features/posts/domain/entities/drawing.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
@@ -49,8 +48,6 @@ class MapModel extends ChangeNotifier {
 
   static const double maxAccuracyTolerance = 15.0;
 
-  static const Duration followDuration = Duration(seconds: 1);
-
   static const Duration postPollInterval = Duration(seconds: 10);
 
   final PostsRepository _postsRepository;
@@ -63,11 +60,7 @@ class MapModel extends ChangeNotifier {
 
   final UserLocationTracker _locationTracker;
 
-  final _mapController = MapController();
-
-  TickerProvider? vsync;
-
-  MapController get mapController => _mapController;
+  final cameraAnimator = CameraAnimator();
 
   LatLng? _focusedLocation;
   bool _isTrackingUserLocation = true;
@@ -136,9 +129,6 @@ class MapModel extends ChangeNotifier {
 
   /// Network calls can finish after the model is disposed.
   bool _isDisposed = false;
-
-  /// Active animation controller for map movement
-  AnimationController? _activeAnimationController;
 
   /// Getter for whether initial location is still being acquired
   bool get isFirstLocation => _locationTracker.location == null;
@@ -282,7 +272,7 @@ class MapModel extends ChangeNotifier {
     _focusedLocation = LatLng(post.latitude, post.longitude);
     _selectedPostId = post.id;
 
-    moveMap(_focusedLocation!, 19.4, 0.0);
+    cameraAnimator.moveTo(_focusedLocation!);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -331,7 +321,7 @@ class MapModel extends ChangeNotifier {
     _focusedLocation = LatLng(targetPost.latitude, targetPost.longitude);
     _selectedPostId = targetPost.id;
 
-    moveMap(_focusedLocation!, 19.4, 0.0);
+    cameraAnimator.moveTo(_focusedLocation!);
 
     _isFetchingPosts = true;
     notifyListeners();
@@ -359,7 +349,7 @@ class MapModel extends ChangeNotifier {
     _focusedLocation = null;
     _lastViewedProfileNickname = null;
     _selectedPostId = null;
-    moveMap(userLocation, 19.4, 0.0);
+    cameraAnimator.moveTo(userLocation);
     unawaited(refreshPosts());
   }
 
@@ -433,89 +423,17 @@ class MapModel extends ChangeNotifier {
 
   void _onLocationChanged() {
     if (_postPollTimer == null) {
-      recenterMap(userLocation);
+      cameraAnimator.jumpTo(userLocation);
       _startPostPolling();
     } else if (_isTrackingUserLocation) {
-      moveMap(
-        userLocation,
-        _mapController.camera.zoom,
-        _mapController.camera.rotation,
-        duration: followDuration,
-        curve: Curves.linear,
-      );
+      cameraAnimator.follow(userLocation);
     }
     notifyListeners();
-  }
-
-  /// Function to move the map to coordinates, change zoom and rotation
-  void recenterMap(LatLng center, [double zoom = 19.4, double degree = 0.0]) {
-    _mapController.moveAndRotate(center, zoom, degree);
-    notifyListeners();
-  }
-
-  /// Function to move the map to coordinates smoothly
-  void moveMap(
-    LatLng center,
-    double zoom,
-    double rotation, {
-    Duration duration = const Duration(milliseconds: 1200),
-    Curve curve = Curves.fastOutSlowIn,
-  }) {
-    if (vsync == null) {
-      _mapController.move(center, zoom);
-      return;
-    }
-    _activeAnimationController?.dispose();
-    _activeAnimationController = null;
-
-    final camera = _mapController.camera;
-    final latTween = Tween<double>(
-      begin: camera.center.latitude,
-      end: center.latitude,
-    );
-    final lngTween = Tween<double>(
-      begin: camera.center.longitude,
-      end: center.longitude,
-    );
-    final zoomTween = Tween<double>(begin: camera.zoom, end: zoom);
-
-    final rotationTween = Tween<double>(begin: camera.rotation, end: rotation);
-
-    final controller = AnimationController(duration: duration, vsync: vsync!);
-    _activeAnimationController = controller;
-
-    final animation = CurvedAnimation(parent: controller, curve: curve);
-
-    controller.addListener(() {
-      _mapController.moveAndRotate(
-        LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
-        zoomTween.evaluate(animation),
-        rotationTween.evaluate(animation),
-      );
-    });
-
-    animation.addStatusListener((status) {
-      if (status == AnimationStatus.completed ||
-          status == AnimationStatus.dismissed) {
-        controller.dispose();
-        if (_activeAnimationController == controller) {
-          _activeAnimationController = null;
-        }
-      }
-    });
-
-    controller.forward();
   }
 
   @override
   void notifyListeners() {
     if (!_isDisposed) super.notifyListeners();
-  }
-
-  void detachVsync() {
-    _activeAnimationController?.dispose();
-    _activeAnimationController = null;
-    vsync = null;
   }
 
   @override
@@ -524,7 +442,7 @@ class MapModel extends ChangeNotifier {
     _authorCache.removeListener(notifyListeners);
     _locationTracker.removeListener(_onLocationChanged);
     _postPollTimer?.cancel();
-    detachVsync();
+    cameraAnimator.detach();
     super.dispose();
   }
 

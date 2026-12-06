@@ -6,6 +6,7 @@ import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
 import 'package:frontend/features/map/presentation/hidden_reason.dart';
 import 'package:frontend/features/map/presentation/post_pin.dart';
+import 'package:frontend/features/map/presentation/state/camera_animator.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
 import 'package:latlong2/latlong.dart';
@@ -32,7 +33,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
     super.initState();
 
     final mapModel = Provider.of<MapModel>(context, listen: false);
-    mapModel.vsync = this;
+    mapModel.cameraAnimator.attach(this);
 
     _expandController = AnimationController(
       vsync: this,
@@ -59,7 +60,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   void dispose() {
     try {
       final mapModel = Provider.of<MapModel>(context, listen: false);
-      mapModel.detachVsync();
+      mapModel.cameraAnimator.detach();
     } catch (_) {}
     _expandController.dispose();
     _fadeController.dispose();
@@ -186,7 +187,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
               if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
 
               final deltaDegrees = deltaAngle * (180.0 / math.pi);
-              final controller = mapModel.mapController;
+              final controller = mapModel.cameraAnimator.mapController;
               controller.rotate(controller.camera.rotation + deltaDegrees);
             }
             _lastFocalPoint = details.focalPoint;
@@ -195,7 +196,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
             _lastFocalPoint = null;
           },
           child: FlutterMap(
-            mapController: mapModel.mapController,
+            mapController: mapModel.cameraAnimator.mapController,
             options: MapOptions(
               minZoom: minZoom,
               interactionOptions: const InteractionOptions(
@@ -343,7 +344,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
                     begin: map.userLocation,
                     end: map.userLocation,
                   ),
-                  duration: MapModel.followDuration,
+                  duration: CameraAnimator.followDuration,
                   builder: (context, location, _) => MarkerLayer(
                     markers: [
                       createMarkerFromData(
