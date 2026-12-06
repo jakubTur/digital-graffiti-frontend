@@ -52,6 +52,8 @@ class _EditProfileUiState extends State<EditProfileUi> {
   late TextEditingController _bioController;
   Uint8List? _profileImageBytes;
   bool _isSaving = false;
+  String? _nicknameError;
+  final _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -101,6 +103,7 @@ class _EditProfileUiState extends State<EditProfileUi> {
   }
 
   Future<void> _handleSave() async {
+    if (!_formKey.currentState!.validate() || _isSaving) return;
     if (!_hasUnsavedChanges) {
       if (widget.onBackPressed != null) {
         widget.onBackPressed!();
@@ -160,14 +163,8 @@ class _EditProfileUiState extends State<EditProfileUi> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update profile: nickname already exists'),
-          ),
-        );
-      }
-      if (mounted) {
         setState(() {
+          _nicknameError = "This nickname is used by another user";
           _isSaving = false;
         });
       }
@@ -296,11 +293,21 @@ class _EditProfileUiState extends State<EditProfileUi> {
                 ),
               ],
             ),
-            CustomTextField(
-              controller: _nicknameController,
-              labelText: 'Nickname',
-              keyboardType: TextInputType.text,
-              maxLength: 20,
+            Form(
+              key: _formKey,
+              child: CustomTextField(
+                controller: _nicknameController,
+                labelText: 'Nickname',
+                keyboardType: TextInputType.text,
+                maxLength: 20,
+                errorText: _nicknameError,
+                validator: (v) {
+                  if (v == null || v.isEmpty) {
+                    return 'Please enter a nickname';
+                  }
+                  return null;
+                },
+              ),
             ),
             CustomTextField(
               controller: _bioController,
