@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/core/widgets/user_avatar.dart';
 import 'package:frontend/features/map/presentation/author_relation.dart';
-import 'package:frontend/features/map/presentation/pulse_highlight.dart';
 import 'package:frontend/features/map/presentation/state/author_cache.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:frontend/features/posts/domain/entities/post.dart';
@@ -15,7 +14,7 @@ class PostPin extends StatelessWidget {
     required this.post,
     required this.onViewPost,
     required this.authorRelation,
-    this.isHighlighted = false,
+    this.isSelected = false,
     this.isDimmed = false,
     this.hideAvatar = false,
   });
@@ -26,7 +25,7 @@ class PostPin extends StatelessWidget {
   /// decides the border color around the author's avatar.
   final AuthorRelation authorRelation;
 
-  final bool isHighlighted;
+  final bool isSelected;
 
   /// if true, the pin is faded and the avatar greyscaled (e.g. for read posts).
   /// the border keeps its color so the author relation stays visible.
@@ -53,20 +52,12 @@ class PostPin extends StatelessWidget {
     if (isDimmed) {
       avatar = ColorFiltered(colorFilter: _greyscale, child: avatar);
     }
-    final borderedAvatar = Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: authorRelation.color, width: 3),
-      ),
-      child: avatar,
-    );
 
     final pin = IconButton(
       tooltip: 'View post',
       onPressed: () {
         try {
           final mapModel = context.read<MapModel>();
-          mapModel.stopHighlighting(post);
           if (!mapModel.isPostWithinViewDistance(post)) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -83,9 +74,13 @@ class PostPin extends StatelessWidget {
       },
       iconSize: 46,
       padding: EdgeInsets.zero,
-      icon: isHighlighted
-          ? PulseHighlight(child: borderedAvatar)
-          : borderedAvatar,
+      icon: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: authorRelation.color, width: 3),
+        ),
+        child: avatar,
+      ),
     );
 
     return isDimmed ? Opacity(opacity: 0.5, child: pin) : pin;
