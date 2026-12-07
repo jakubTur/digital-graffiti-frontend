@@ -20,7 +20,12 @@ class CameraAnimator {
 
   LatLngTween? _followTween;
 
-  void attach(TickerProvider vsync) => _vsync = vsync;
+  void attach(TickerProvider vsync) {
+    if (_vsync != vsync) {
+      detach();
+      _vsync = vsync;
+    }
+  }
 
   void detach() {
     _moveController?.dispose();

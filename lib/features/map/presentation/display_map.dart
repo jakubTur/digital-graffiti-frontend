@@ -25,6 +25,7 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   late final Animation<double> _expandAnimation;
   late final Animation<double> _fadeAnimation;
 
+  MapModel? _mapModel;
   bool _wasFetching = false;
   Offset? _lastFocalPoint;
 
@@ -32,8 +33,8 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   void initState() {
     super.initState();
 
-    final mapModel = Provider.of<MapModel>(context, listen: false);
-    mapModel.cameraAnimator.attach(this);
+    _mapModel = Provider.of<MapModel>(context, listen: false);
+    _mapModel?.cameraAnimator.attach(this);
 
     _expandController = AnimationController(
       vsync: this,
@@ -58,10 +59,8 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    try {
-      final mapModel = Provider.of<MapModel>(context, listen: false);
-      mapModel.cameraAnimator.detach();
-    } catch (_) {}
+    _mapModel?.cameraAnimator.detach();
+    _mapModel = null;
     _expandController.dispose();
     _fadeController.dispose();
     super.dispose();
