@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/features/map/presentation/map_ui_button.dart';
 import 'package:frontend/features/map/presentation/state/map_model.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,8 @@ class MapFilterCard extends StatelessWidget {
 
         return Positioned(
           left: 10,
-          bottom: 100,
+          // sits right above the filters button.
+          bottom: MapUiButton.extentOf(context),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: 280,

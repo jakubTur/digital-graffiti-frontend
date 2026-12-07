@@ -56,34 +56,39 @@ class MapUi extends StatelessWidget {
                           padding: const EdgeInsets.only(left: 12.0),
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.deepPurple,
-                                foregroundColor: Colors.white,
-                                elevation: 4,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
+                            // shrinks the button on narrow screens instead of wrapping its label.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.deepPurple,
+                                  foregroundColor: Colors.white,
+                                  elevation: 4,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                              ),
-                              onPressed: () {
-                                map.clearProfileReturn();
-                                context.pushNamed(
-                                  '/profile',
-                                  pathParameters: {'nickname': nickname},
-                                );
-                              },
-                              icon: const Icon(Icons.arrow_back, size: 20),
-                              label: const Text(
-                                'Back to profile',
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.clip,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                onPressed: () {
+                                  map.clearProfileReturn();
+                                  context.pushNamed(
+                                    '/profile',
+                                    pathParameters: {'nickname': nickname},
+                                  );
+                                },
+                                icon: const Icon(Icons.arrow_back, size: 20),
+                                label: const Text(
+                                  'Back to profile',
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.clip,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
                             ),
