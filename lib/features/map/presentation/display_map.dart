@@ -28,8 +28,6 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   MapModel? _mapModel;
   bool _wasFetching = false;
   Offset? _lastFocalPoint;
-  int _lastPointerCount = 0;
-  double _lastRotation = 0.0;
 
   @override
   void initState() {
@@ -166,68 +164,59 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onScaleStart: (details) {
-            _lastPointerCount = details.pointerCount;
-            _lastFocalPoint = details.focalPoint;
-            _lastRotation = 0.0;
+            if (details.pointerCount == 1) {
+              _lastFocalPoint = details.focalPoint;
+            } else {
+              _lastFocalPoint = null;
+            }
           },
           onScaleUpdate: (details) {
-            if (details.pointerCount != _lastPointerCount) {
-              _lastPointerCount = details.pointerCount;
-              _lastFocalPoint = details.focalPoint;
-              _lastRotation = details.rotation;
-              return;
-            }
-
-            final controller = mapModel.cameraAnimator.mapController;
-
             if (details.pointerCount == 1 && _lastFocalPoint != null) {
               final center = Offset(size.width / 2, size.height / 2);
-              final prevVector = _lastFocalPoint! - center;
-              final currentVector = details.focalPoint - center;
+              final prevAngle = math.atan2(
+                _lastFocalPoint!.dy - center.dy,
+                _lastFocalPoint!.dx - center.dx,
+              );
+              final currentAngle = math.atan2(
+                details.focalPoint.dy - center.dy,
+                details.focalPoint.dx - center.dx,
+              );
+              var deltaAngle = currentAngle - prevAngle;
+              if (deltaAngle > math.pi) deltaAngle -= 2 * math.pi;
+              if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
 
-              if (prevVector.distance > 10 && currentVector.distance > 10) {
-                final prevAngle = math.atan2(prevVector.dy, prevVector.dx);
-                final currentAngle = math.atan2(
-                  currentVector.dy,
-                  currentVector.dx,
-                );
-                var deltaAngle = currentAngle - prevAngle;
-                if (deltaAngle > math.pi) deltaAngle -= 2 * math.pi;
-                if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
-
-                final deltaDegrees = deltaAngle * (180.0 / math.pi);
-                if (deltaDegrees.abs() > 0.01) {
-                  controller.rotate(controller.camera.rotation + deltaDegrees);
-                }
-              }
-            } else if (details.pointerCount > 1) {
-              final deltaRotation = details.rotation - _lastRotation;
-              final deltaDegrees = deltaRotation * (180.0 / math.pi);
-              if (deltaDegrees.abs() > 0.01) {
-                controller.rotate(controller.camera.rotation + deltaDegrees);
-              }
+              final deltaDegrees = deltaAngle * (180.0 / math.pi);
+              final controller = mapModel.cameraAnimator.mapController;
+              controller.rotate(controller.camera.rotation + deltaDegrees);
             }
-
             _lastFocalPoint = details.focalPoint;
-            _lastRotation = details.rotation;
           },
           onScaleEnd: (_) {
-            _lastPointerCount = 0;
             _lastFocalPoint = null;
-            _lastRotation = 0.0;
           },
           child: FlutterMap(
             mapController: mapModel.cameraAnimator.mapController,
             options: MapOptions(
               minZoom: minZoom,
+              onPositionChanged: (camera, hasGesture) {
+                if (hasGesture) {
+                  final latDiff =
+                      (camera.center.latitude - focusLocation.latitude).abs();
+                  final lngDiff =
+                      (camera.center.longitude - focusLocation.longitude).abs();
+                  if (latDiff > 1e-6 || lngDiff > 1e-6) {
+                    mapModel.cameraAnimator.mapController.move(
+                      focusLocation,
+                      camera.zoom,
+                    );
+                  }
+                }
+              },
               interactionOptions: const InteractionOptions(
                 flags:
                     InteractiveFlag.all &
                     ~InteractiveFlag.drag &
-                    ~InteractiveFlag.pinchMove &
-                    ~InteractiveFlag.doubleTapZoom &
-                    ~InteractiveFlag.rotate,
-                pinchZoomWinGestures: MultiFingerGesture.pinchZoom,
+                    ~InteractiveFlag.pinchMove,
               ),
             ),
             children: [
