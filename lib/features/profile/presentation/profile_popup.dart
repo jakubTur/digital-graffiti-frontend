@@ -1,30 +1,37 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:frontend/core/storage/auth_storage.dart';
-import 'package:frontend/features/auth/data/models/user_update_request.dart';
+import 'package:frontend/core/widgets/loading_screen.dart';
+import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:frontend/features/auth/domain/repositories/user_repository.dart';
-import 'package:frontend/features/profile/data/user_relation_initiator.dart';
-import 'package:frontend/features/profile/data/user_relation_status.dart';
+import 'package:frontend/features/friends/domain/entities/relation_initiator.dart';
+import 'package:frontend/features/friends/domain/entities/relation_status.dart';
+import 'package:frontend/features/friends/domain/repositories/relation_repository.dart';
+import 'package:frontend/features/map/presentation/map_bottom_popup.dart';
+import 'package:frontend/features/posts/domain/repositories/posts_repository.dart';
 import 'package:frontend/features/profile/presentation/account_settings.dart';
 import 'package:frontend/features/profile/presentation/edit_profile_ui.dart';
 import 'package:frontend/features/profile/presentation/profile_ui.dart';
-import 'package:go_router/go_router.dart';
+
+import '../../auth/data/models/user_response.dart';
+import '../../friends/data/models/relation_response.dart';
+import 'report_form_ui.dart';
 
 class ProfilePopup extends StatefulWidget {
-  const ProfilePopup(
-    this._relationStatus, [
-    this._relationInitiator,
-    this._userRepository,
-    Key? key,
-  ]) : super(key: key);
+  const ProfilePopup({
+    super.key,
+    required this.relationRepository,
+    required this.userRepository,
+    required this.authStorage,
+    this.nickname,
+    this.showTopButtons = true,
+    required this.postsRepository,
+  });
 
-  final UserRelationStatus _relationStatus;
-
-  final UserRelationInitiator? _relationInitiator;
-
-  final UserRepository? _userRepository;
+  final UserRepository userRepository;
+  final PostsRepository postsRepository;
+  final RelationRepository relationRepository;
+  final AuthStorage authStorage;
+  final String? nickname;
+  final bool showTopButtons;
 
   @override
   State<ProfilePopup> createState() => _ProfilePopupState();
@@ -32,53 +39,72 @@ class ProfilePopup extends StatefulWidget {
 
 class _ProfilePopupState extends State<ProfilePopup> {
   bool _showAccountSettings = false;
-
   bool _showEditProfile = false;
-
   bool _isLoading = true;
+  bool _showReportForm = false;
 
-  String _nickname = 'Nickname';
-  String _bio = 'example bio example bio example bio example bio';
-  String _email = '';
-  bool _verified = false;
-  bool _active = true;
-  Uint8List? _profileImage;
+  String? _nickname;
+  String? _bio;
+  String? _imageUrl;
+
+  RelationStatus _relationStatus = RelationStatus.none;
+  RelationInitiator? _relationInitiator;
 
   @override
   void initState() {
     super.initState();
+    _nickname = widget.nickname;
     _loadUserProfile();
   }
 
   Future<void> _loadUserProfile() async {
-    if (widget._userRepository == null) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-      return;
-    }
-
     try {
-      final userId = await const AuthStorage(FlutterSecureStorage()).readId();
-      if (userId != null) {
-        final userResponse = await widget._userRepository!.getUser(userId);
-        if (mounted) {
-          setState(() {
-            _nickname = userResponse.nickname;
-            _bio = userResponse.bio;
-            _email = userResponse.email;
-            _verified = userResponse.verified;
-            _active = userResponse.active;
-            _isLoading = false;
-          });
+      final userNickname = await widget.authStorage.readNickname();
+      final bool isSelf =
+          _relationStatus == RelationStatus.self ||
+          _nickname == null ||
+          _nickname == userNickname;
+
+      if (isSelf) {
+        if (userNickname != null) {
+          final UserResponse userResponse = await widget.userRepository
+              .getUserByNickname(userNickname);
+          if (mounted) {
+            setState(() {
+              _nickname = userResponse.nickname;
+              _bio = userResponse.bio;
+              _isLoading = false;
+              _imageUrl = userResponse.imageUrl;
+              _relationStatus = RelationStatus.self;
+            });
+          }
         }
       } else {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
+        if (userNickname != null && _nickname != null) {
+          final results = await Future.wait([
+            widget.relationRepository.getRelationByNicknames(
+              userNickname,
+              _nickname!,
+            ),
+            widget.userRepository.getUserByNickname(_nickname!),
+          ]);
+          final relationResponse = results[0] as RelationResponse;
+          final userResponse = results[1] as UserResponse;
+
+          final RelationInitiator initiator =
+              relationResponse.senderNickname == userNickname
+              ? RelationInitiator.self
+              : RelationInitiator.otherUser;
+          final RelationStatus status = relationResponse.status;
+          if (mounted) {
+            setState(() {
+              _bio = userResponse.bio;
+              _isLoading = false;
+              _imageUrl = userResponse.imageUrl;
+              _relationInitiator = initiator;
+              _relationStatus = status;
+            });
+          }
         }
       }
     } catch (e) {
@@ -92,9 +118,24 @@ class _ProfilePopupState extends State<ProfilePopup> {
 
   Widget _selectScreen() {
     if (_isLoading) {
-      return const SizedBox(
-        height: 200,
-        child: Center(child: CircularProgressIndicator()),
+      return LoadingScreen();
+    }
+    if (_showReportForm) {
+      return ReportFormUi(
+        reasons: const [
+          'Inappropriate Profile Picture',
+          'Inappropriate Bio',
+          'Inappropriate Nickname',
+          'Harassment',
+          'Spam',
+        ],
+        repo: widget.userRepository,
+        userNickname: _nickname ?? '',
+        onReturn: () {
+          setState(() {
+            _showReportForm = false;
+          });
+        },
       );
     }
 
@@ -108,46 +149,22 @@ class _ProfilePopupState extends State<ProfilePopup> {
       );
     } else if (_showEditProfile) {
       return EditProfileUi(
-        _nickname,
-        _bio,
-        initialProfileImage: _profileImage,
-        userRepository: widget._userRepository,
+        initialNickname: _nickname ?? '',
+        initialBio: _bio ?? '',
+        initialProfileImageUrl: _imageUrl,
+        userRepository: widget.userRepository,
+        authStorage: widget.authStorage,
         onSave: (newNickname, newBio, newImage) async {
-          if (widget._userRepository != null) {
-            try {
-              final userId = await const AuthStorage(FlutterSecureStorage())
-                  .readId();
-              if (userId != null) {
-                final req = UserUpdateRequest(
-                  nickname: newNickname,
-                  email: _email,
-                  verified: _verified,
-                  active: _active,
-                  bio: newBio,
-                );
-                final updatedUser = await widget._userRepository!.updateUser(
-                  userId,
-                  req,
-                );
-                _email = updatedUser.email;
-                _verified = updatedUser.verified;
-                _active = updatedUser.active;
-              }
-            } catch (e) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to update profile: $e')),
-                );
-              }
-            }
-          }
           if (mounted) {
             setState(() {
               _nickname = newNickname;
-              _bio = newBio;
-              _profileImage = newImage;
-              _showEditProfile = false;
             });
+            await _loadUserProfile();
+            if (mounted) {
+              setState(() {
+                _showEditProfile = false;
+              });
+            }
           }
         },
         onBackPressed: () => {
@@ -158,68 +175,40 @@ class _ProfilePopupState extends State<ProfilePopup> {
       );
     } else {
       return ProfileUi(
-        widget._relationStatus,
-        widget._relationInitiator,
-        () {
+        relationRepository: widget.relationRepository,
+        relationStatus: _relationStatus,
+        postsRepository: widget.postsRepository,
+        relationInitiator: _relationInitiator,
+        onReportPressed: () {
+          setState(() {
+            _showReportForm = true;
+          });
+        },
+        onAccountSettingsPressed: () {
           setState(() {
             _showAccountSettings = true;
           });
         },
-        () {
+        onEditProfilePressed: () {
           setState(() {
             _showEditProfile = true;
           });
         },
-        _nickname,
-        _bio,
-        _profileImage,
+        nickname: _nickname ?? '',
+        bio: _bio ?? '',
+        imageUrl: _imageUrl,
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/map');
-                }
-              },
-              child: const SizedBox.expand(),
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                margin: const EdgeInsets.only(
-                  left: 12.0,
-                  right: 12.0,
-                  bottom: 12.0,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24.0),
-                  border: Border.all(color: Colors.white38, width: 1),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 12),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24.0),
-                  child: _selectScreen(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return MapBottomPopup(
+      authStorage: widget.authStorage,
+      currentNickname: _nickname,
+      isFriendsOpen: false,
+      showTopButtons: widget.showTopButtons,
+      child: _selectScreen(),
     );
   }
 }

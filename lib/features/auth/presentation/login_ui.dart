@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/features/notifications/data/services/push_notification_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/storage/auth_storage.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/form_main_text.dart';
+import '../data/datasources/auth_storage.dart';
 import '../data/models/login_request.dart';
 import '../domain/repositories/user_repository.dart';
 
 class LoginUi extends StatefulWidget {
   final UserRepository repo;
   final AuthStorage authStorage;
-  const LoginUi({super.key, required this.repo, required this.authStorage});
+  final PushNotificationService notificationService;
+  const LoginUi({
+    super.key,
+    required this.repo,
+    required this.authStorage,
+    required this.notificationService,
+  });
 
   @override
   State<StatefulWidget> createState() => _LoginUiState();
@@ -25,14 +32,16 @@ class _LoginUiState extends State<LoginUi> {
   String? _credentialsError;
   bool _passwordHidden = true;
   bool _rememberUser = false;
+  bool _isLoading = false;
 
   Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     FocusScope.of(context).unfocus();
 
     setState(() {
       _credentialsError = null;
+      _isLoading = true;
     });
 
     try {
@@ -43,6 +52,12 @@ class _LoginUiState extends State<LoginUi> {
         ),
       );
       await widget.authStorage.saveLogin(response);
+      try {
+        await widget.notificationService.registerCurrentToken();
+      } catch (error, stackTrace) {
+        debugPrint('FCM token registration failed: $error');
+        debugPrint('Stack trace: $stackTrace');
+      }
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('isLoggedIn', _rememberUser);
@@ -52,6 +67,7 @@ class _LoginUiState extends State<LoginUi> {
       if (!mounted) return;
       setState(() {
         _credentialsError = 'Email or password is incorrect';
+        _isLoading = false;
       });
     }
   }
@@ -138,7 +154,7 @@ class _LoginUiState extends State<LoginUi> {
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
                                   onPressed: () {
-                                    //TODO: redirect to forgot password form
+                                    context.go("/forgot-password");
                                   },
                                   child: const Text(
                                     'Forgot password?',
@@ -190,6 +206,7 @@ class _LoginUiState extends State<LoginUi> {
                             width: 214,
                             height: 70,
                             fontSize: 18,
+                            isLoading: _isLoading,
                             onPressed: _handleLogin,
                           ),
                         ),

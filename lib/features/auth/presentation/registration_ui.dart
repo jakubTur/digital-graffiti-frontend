@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/core/storage/auth_storage.dart';
+import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/custom_button.dart';
@@ -25,6 +25,7 @@ class RegistrationUiState extends State<RegistrationUi> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final repeatPasswordController = TextEditingController();
+  bool isLoading = false;
 
   @override
   void dispose() {
@@ -40,8 +41,11 @@ class RegistrationUiState extends State<RegistrationUi> {
   }
 
   Future<void> registerClicked() async {
-    if (!formKey.currentState!.validate()) return;
-    widget.authStorage.clear();
+    if (!formKey.currentState!.validate() || isLoading) return;
+    setState(() {
+      isLoading = true;
+    });
+    await widget.authStorage.clear();
     final User user = User(
       nickname: nicknameController.text,
       password: passwordController.text,
@@ -57,9 +61,13 @@ class RegistrationUiState extends State<RegistrationUi> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Registration failed')));
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Registration failed')));
-    } finally {}
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -213,6 +221,7 @@ class RegistrationUiState extends State<RegistrationUi> {
                             width: 200,
                             height: 50,
                             fontSize: 18,
+                            isLoading: isLoading,
                             onPressed: registerClicked,
                           ),
                         ),

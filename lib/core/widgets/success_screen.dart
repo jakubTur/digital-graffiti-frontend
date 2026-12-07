@@ -8,11 +8,14 @@ class SuccessScreen extends StatelessWidget {
     this._primaryMessage,
     this._secondaryMessage, {
     super.key,
+    this.onClose,
   });
 
   final String _primaryMessage;
 
   final String? _secondaryMessage;
+
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -23,19 +26,33 @@ class SuccessScreen extends StatelessWidget {
             Align(
               alignment: Alignment.topRight,
               child: IconButton(
+                iconSize: 50,
                 onPressed: () {
-                  context.go("/");
+                  if (onClose != null) {
+                    onClose!();
+                  } else {
+                    context.go("/");
+                  }
                 },
-                icon: Icon(Icons.exit_to_app),
+                icon: Icon(Icons.close),
               ),
             ),
             Align(
-              child: Column(
-                children: [
-                  FormMainText(_primaryMessage),
-                  if (_secondaryMessage != null)
-                    FormSecondaryText(_secondaryMessage),
-                ],
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24.0,
+                  vertical: 16.0,
+                ),
+                child: Column(
+                  children: [
+                    FormMainText(_primaryMessage),
+                    if (_secondaryMessage != null) ...[
+                      const SizedBox(height: 8.0),
+                      FormSecondaryText(_secondaryMessage),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],

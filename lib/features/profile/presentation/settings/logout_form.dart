@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/core/storage/auth_storage.dart';
+import 'package:frontend/features/auth/data/datasources/auth_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/custom_button.dart';
@@ -36,9 +36,11 @@ class LogoutForm extends StatelessWidget {
                         Expanded(
                           child: CustomButton(
                             text: 'Yes',
-                            onPressed: () {
-                              authStorage.clear();
-                              context.go("/");
+                            onPressed: () async {
+                              await authStorage.clear();
+                              if (context.mounted) {
+                                context.go("/");
+                              }
                             },
                             backgroundColor: Colors.green,
                           ),
