@@ -271,27 +271,32 @@ class _EditProfileUiState extends State<EditProfileUi> {
               title: 'Edit profile',
               onBackPressed: _handleBackNavigation,
             ),
-            Row(
-              spacing: 30,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                UserAvatar(
-                  imageBytes: _profileImageBytes,
-                  imageUrl: widget.initialProfileImageUrl,
-                ),
-                IconButton(
-                  onPressed: _onPaintButtonPressed,
-                  icon: const Icon(Icons.draw),
-                  iconSize: 60,
-                  color: Colors.black,
-                ),
-                IconButton(
-                  onPressed: _onCameraButtonPressed,
-                  icon: const Icon(Icons.photo_camera),
-                  iconSize: 60,
-                  color: Colors.black,
-                ),
-              ],
+            // shrinks the avatar and icons together on screens too narrow to fit them.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                spacing: 30,
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  UserAvatar(
+                    imageBytes: _profileImageBytes,
+                    imageUrl: widget.initialProfileImageUrl,
+                  ),
+                  IconButton(
+                    onPressed: _onPaintButtonPressed,
+                    icon: const Icon(Icons.draw),
+                    iconSize: 60,
+                    color: Colors.black,
+                  ),
+                  IconButton(
+                    onPressed: _onCameraButtonPressed,
+                    icon: const Icon(Icons.photo_camera),
+                    iconSize: 60,
+                    color: Colors.black,
+                  ),
+                ],
+              ),
             ),
             Form(
               key: _formKey,
