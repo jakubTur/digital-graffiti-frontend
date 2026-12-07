@@ -28,6 +28,8 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
   MapModel? _mapModel;
   bool _wasFetching = false;
   Offset? _lastFocalPoint;
+  double _lastScale = 1.0;
+  int _lastPointerCount = 0;
 
   @override
   void initState() {
@@ -164,14 +166,21 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onScaleStart: (details) {
-            if (details.pointerCount == 1) {
-              _lastFocalPoint = details.focalPoint;
-            } else {
-              _lastFocalPoint = null;
-            }
+            _lastFocalPoint = details.focalPoint;
+            _lastScale = 1.0;
+            _lastPointerCount = details.pointerCount;
           },
           onScaleUpdate: (details) {
-            if (details.pointerCount == 1 && _lastFocalPoint != null) {
+            if (_lastPointerCount != details.pointerCount) {
+              _lastPointerCount = details.pointerCount;
+              _lastFocalPoint = details.focalPoint;
+              _lastScale = details.scale;
+              return;
+            }
+
+            final controller = mapModel.cameraAnimator.mapController;
+
+            if (_lastFocalPoint != null) {
               final center = Offset(size.width / 2, size.height / 2);
               final prevAngle = math.atan2(
                 _lastFocalPoint!.dy - center.dy,
@@ -186,13 +195,32 @@ class _DisplayMapState extends State<DisplayMap> with TickerProviderStateMixin {
               if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
 
               final deltaDegrees = deltaAngle * (180.0 / math.pi);
-              final controller = mapModel.cameraAnimator.mapController;
-              controller.rotate(controller.camera.rotation + deltaDegrees);
+              if (deltaDegrees != 0) {
+                controller.rotate(controller.camera.rotation + deltaDegrees);
+              }
             }
+
+            if (details.pointerCount >= 2 &&
+                _lastScale > 0 &&
+                details.scale > 0) {
+              final scaleDelta = details.scale / _lastScale;
+              if (scaleDelta != 1.0) {
+                final zoomDelta = math.log(scaleDelta) / math.ln2;
+                final newZoom = math.max(
+                  minZoom,
+                  controller.camera.zoom + zoomDelta,
+                );
+                controller.move(focusLocation, newZoom);
+              }
+            }
+
             _lastFocalPoint = details.focalPoint;
+            _lastScale = details.scale;
           },
           onScaleEnd: (_) {
             _lastFocalPoint = null;
+            _lastScale = 1.0;
+            _lastPointerCount = 0;
           },
           child: FlutterMap(
             mapController: mapModel.cameraAnimator.mapController,
