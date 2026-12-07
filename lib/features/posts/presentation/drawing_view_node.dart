@@ -70,13 +70,15 @@ class DrawingViewNode extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(top: _tabRadius),
               ),
               child: InkWell(
-                onTap: () {
-                  context.pushNamed(
-                    '/profile',
-                    pathParameters: {'nickname': drawing.username},
-                    queryParameters: {'fromPostView': 'true'},
-                  );
-                },
+                onTap: hiddenReason == HiddenReason.disabled
+                    ? null
+                    : () {
+                        context.pushNamed(
+                          '/profile',
+                          pathParameters: {'nickname': drawing.username},
+                          queryParameters: {'fromPostView': 'true'},
+                        );
+                      },
                 child: Text(
                   drawing.username,
                   style: Theme.of(context).textTheme.labelLarge
@@ -96,10 +98,7 @@ class DrawingViewNode extends StatelessWidget {
               width: _imageWidth,
               child: GestureDetector(
                 onTap: onImageTap,
-                child: AspectRatio(
-                  aspectRatio: aspectRatio,
-                  child: _canvas(),
-                ),
+                child: AspectRatio(aspectRatio: aspectRatio, child: _canvas()),
               ),
             ),
           ),

@@ -94,9 +94,9 @@ class _FriendsListState extends State<FriendsList> {
 
       if (mounted) {
         setState(() {
-          friends = loadedFriends;
-          invites = loadedInvites;
-          blocked = loadedBlocked;
+          friends = loadedFriends.where((user) => user.active).toList();
+          invites = loadedInvites.where((user) => user.active).toList();
+          blocked = loadedBlocked.where((user) => user.active).toList();
           _isLoading = false;
         });
       }
